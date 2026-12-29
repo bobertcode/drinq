@@ -296,6 +296,43 @@ $("handSwitch").addEventListener("click", (event) => {
 
 renderSettings();
 
+// ---------- Outside links ----------
+// From the home screen, an iPhone opens links inside the app. Every browser has
+// an address of its own that opens the real one instead. iOS doesn't tell which
+// is your default, so you choose it (Profile → Open links in), the same as in
+// traq. Kept on this phone: another one may have other browsers.
+
+const isApple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const isHomeScreenApp = () => navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+
+const BROWSERS = {
+  safari: { name: "Safari", address: (href) => `x-safari-${href}` },
+  chrome: { name: "Chrome", address: (href) => href.replace(/^http/, "googlechrome") },
+  firefox: { name: "Firefox", address: (href) => `firefox://open-url?url=${encodeURIComponent(href)}` },
+  edge: { name: "Edge", address: (href) => `microsoft-edge-${href}` },
+  brave: { name: "Brave", address: (href) => `brave://open-url?url=${encodeURIComponent(href)}` },
+  app: { name: "Inside drinq" },
+};
+
+let browser = Object.hasOwn(BROWSERS, store.get("browser") ?? "") ? store.get("browser") : "safari";
+
+$("browserSelect").replaceChildren(...Object.entries(BROWSERS).map(([value, { name }]) => el("option", { value, textContent: name })));
+$("browserSelect").value = browser;
+$("browserSetting").hidden = !isApple();
+$("browserSelect").addEventListener("change", (event) => {
+  browser = event.target.value;
+  store.set("browser", browser);
+});
+
+// Anywhere else, links open in a browser tab by themselves
+document.addEventListener("click", (event) => {
+  const link = event.target.closest('a[target="_blank"]');
+  const { address } = BROWSERS[browser];
+  if (!link || !address || !isApple() || !isHomeScreenApp() || !/^https?:/.test(link.href)) return;
+  event.preventDefault();
+  location.href = address(link.href);
+});
+
 // ---------- Auth screen ----------
 
 function setAuthMessage(text) {

@@ -18,7 +18,7 @@
     <link rel="preconnect" href="https://cdn.jsdelivr.net" />
 
     <!-- ?v= makes phones fetch new versions. release.cmd updates it automatically -->
-    <link rel="stylesheet" type="text/css" href="style.css?v=0.00.006" />
+    <link rel="stylesheet" type="text/css" href="style.css?v=0.00.007" />
   </head>
 
   <body class="locked">
@@ -156,6 +156,14 @@
               <button type="button" data-hand="right">Right</button>
             </div>
           </div>
+          <!-- iPhone only -->
+          <label class="setting" id="browserSetting" hidden>
+            <span>
+              <span class="setting-label">Open links in</span>
+              <span class="muted small">Your browser, on this phone</span>
+            </span>
+            <select id="browserSelect" class="setting-select"></select>
+          </label>
         </div>
 
         <h2 class="section-title">About</h2>
@@ -310,7 +318,7 @@
     <div id="toast" class="toast" role="status" popover="manual"></div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
-    <script src="drinks.js?v=0.00.006" defer></script>
-    <script src="app.js?v=0.00.006" defer></script>
+    <script src="drinks.js?v=0.00.007" defer></script>
+    <script src="app.js?v=0.00.007" defer></script>
   </body>
 </html>

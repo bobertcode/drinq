@@ -1126,6 +1126,25 @@ dialog::backdrop {
   color: var(--faint);
 }
 
+.setting-select {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--raised);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px; /* no zoom on iPhones */
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+.setting-select:focus-visible {
+  outline: 3px solid var(--accent-text);
+  outline-offset: 2px;
+}
+
 .current-swatch {
   width: 22px;
   height: 22px;

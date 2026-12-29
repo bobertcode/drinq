@@ -1,5 +1,13 @@
 [
   {
+    "version": "v0.00.007",
+    "date": "2026-12-29",
+    "changes": [
+      "Links, like a tapped ingredient, open in your browser app instead of inside drinq. On an iPhone, Profile → Open links in chooses which",
+      "A drink's card opens faster still"
+    ]
+  },
+  {
     "version": "v0.00.006",
     "date": "2026-12-29",
     "changes": [

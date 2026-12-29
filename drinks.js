@@ -569,7 +569,7 @@ function ingredientRow(item, size) {
   const alcohol = item.abv
     ? el("span", { className: "muted small ingredient-abv" }, `${Math.round(item.abv * 10) / 10}%`, el("span", { className: "sr-only", textContent: " alcohol" }))
     : null;
-  // Tapped: what is it? A Google search, in the browser
+  // Tapped: what is it? A Google search, in the browser (app.js: outside links)
   const link = {
     className: "ingredient",
     href: `https://www.google.com/search?q=${encodeURIComponent(item.name)}`,
@@ -668,7 +668,7 @@ function growDrink(picture, from) {
   const top = (hero.height - height) / 2;
   const corner = parseFloat(getComputedStyle(dialog).borderTopLeftRadius);
   const small = parseFloat(getComputedStyle(picture).borderTopLeftRadius);
-  const time = 480;
+  const time = 400;
 
   growing = dialog.animate(
     [
