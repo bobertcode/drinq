@@ -1,0 +1,26 @@
+[
+  {
+    "id": "sarti-spritz",
+    "name": "Sarti Spritz",
+    "liquor": "aperitif",
+    "known": true,
+    "about": "The pink Italian spritz, made with Sarti Rosa: a fruity aperitif of blood orange, mango and passion fruit. Sweeter and less bitter than an Aperol Spritz.",
+    "steps": [
+      "Fill a wine glass to the brim with ice.",
+      "Pour in the prosecco, then the Sarti Rosa.",
+      "Top with the soda and stir gently."
+    ],
+    "garnish": "A slice of lime",
+    "glass": "Wine",
+    "method": "Build",
+    "tags": ["Spritz", "Fruity", "Summer"],
+    "ingredients": [
+      { "name": "Prosecco", "amount": 90, "unit": "ml" },
+      { "name": "Sarti Rosa", "amount": 60, "unit": "ml" },
+      { "name": "Club soda", "amount": 30, "unit": "ml" }
+    ],
+    "image": "./pictures/sarti-spritz.svg",
+    "credit": "Illustration, not a photo",
+    "source": "https://www.sartiaperitivo.com/cocktails/sarti-spritz/"
+  }
+]

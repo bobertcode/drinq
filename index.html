@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+
+    <title>drinq</title>
+
+    <meta name="theme-color" content="#000000" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="drinq" />
+
+    <link rel="manifest" href="./manifest.json" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" />
+
+    <!-- ?v= makes phones fetch new versions. release.cmd updates it automatically -->
+    <link rel="stylesheet" type="text/css" href="style.css?v=0.00.000" />
+  </head>
+
+  <body class="locked">
+    <!-- Logged out: log in or sign up first. Same accounts as traq and jim (one Supabase project) -->
+    <section id="authGate" class="auth-gate">
+      <header class="brand">
+        <img class="brand-logo" src="./icons/icon.svg" width="112" height="112" alt="" />
+        <h1 class="brand-title">drinq</h1>
+        <p class="brand-slogan">look. mix. sip.</p>
+      </header>
+
+      <form id="signInForm" class="panel" hidden>
+        <p class="muted panel-note">Log in with your account. It's the same one you use for traq and jim.</p>
+        <label class="field">
+          <span>Email</span>
+          <input id="emailInput" type="email" autocomplete="email" required />
+        </label>
+        <label class="field">
+          <span>Password</span>
+          <input id="passwordInput" type="password" minlength="6" autocomplete="current-password" required />
+        </label>
+        <button class="primary-button" type="submit">Log in</button>
+        <button id="signUpButton" class="secondary-button" type="button">Create account</button>
+        <button id="forgotButton" class="link-button" type="button">Forgot password?</button>
+      </form>
+
+      <form id="resetForm" class="panel" hidden>
+        <div class="panel-title">Forgot password?</div>
+        <p class="muted panel-note">Enter your email and we'll send you a link to choose a new password.</p>
+        <label class="field">
+          <span>Email</span>
+          <input id="resetEmail" type="email" autocomplete="email" required />
+        </label>
+        <button class="primary-button" type="submit">Send reset link</button>
+        <button id="resetBack" class="link-button" type="button">Back to log in</button>
+      </form>
+
+      <!-- Opened from a password reset email -->
+      <form id="newPasswordForm" class="panel" hidden>
+        <div class="panel-title">Choose a new password</div>
+        <label class="field">
+          <span>New password</span>
+          <input id="newPassword" type="password" minlength="6" autocomplete="new-password" required />
+        </label>
+        <button class="primary-button" type="submit">Save password</button>
+      </form>
+
+      <p id="authMessage" class="status" role="status"></p>
+    </section>
+
+    <main id="app" hidden>
+      <!-- ---------- Drinks: a shelf per liquor, or what you search for (drinks.js) ---------- -->
+      <section id="drinksView" class="view">
+        <h1 class="view-title">Drinks</h1>
+        <div class="search-bar">
+          <label class="search-field">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
+            <input id="drinkSearch" type="search" placeholder="Drinks and ingredients" aria-label="Search drinks and ingredients" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" />
+          </label>
+        </div>
+        <p id="drinksStatus" class="muted" role="status">Loading…</p>
+        <button id="drinksRetry" class="secondary-button" type="button" hidden>Try again</button>
+        <div id="overview">
+          <nav id="liquorChips" class="chips" aria-label="Liquors"></nav>
+          <div id="shelves"></div>
+        </div>
+        <div id="searchResults" class="rows" hidden></div>
+      </section>
+
+      <!-- ---------- One liquor: all its drinks, A to Z ---------- -->
+      <section id="liquorView" class="view" hidden>
+        <div class="nav-bar">
+          <button id="liquorBack" class="glass-button" type="button" aria-label="Back to all drinks">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+          </button>
+        </div>
+        <h1 class="view-title" id="liquorTitle"></h1>
+        <p class="muted view-subtitle" id="liquorCount"></p>
+        <div id="liquorGrid" class="grid"></div>
+      </section>
+
+      <!-- ---------- Profile & settings ---------- -->
+      <section id="profileView" class="view" hidden>
+        <h1 class="sr-only">Profile</h1>
+        <div class="profile-head">
+          <div id="profileAvatar"></div>
+          <div class="profile-text">
+            <div class="profile-name" id="profileName"></div>
+            <div class="muted" id="profileEmail"></div>
+          </div>
+        </div>
+        <p id="profileNote" class="note" hidden></p>
+
+        <h2 class="section-title">Settings</h2>
+        <div class="card settings">
+          <button id="openColours" class="setting setting-button" type="button" aria-haspopup="dialog">
+            <span>
+              <span class="setting-label">Colour</span>
+              <span class="muted small">The app's accent colour</span>
+            </span>
+            <span class="setting-value">
+              <span class="current-swatch" aria-hidden="true"></span>
+              <span class="muted" id="accentName"></span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+            </span>
+          </button>
+          <div class="setting">
+            <div>
+              <div>Measures</div>
+              <div class="muted small">How ingredients are shown</div>
+            </div>
+            <div class="segmented" role="group" aria-label="Measures" id="unitSwitch">
+              <button type="button" data-unit="ml">ml</button>
+              <button type="button" data-unit="oz">oz</button>
+            </div>
+          </div>
+        </div>
+
+        <h2 class="section-title">About</h2>
+        <div class="card settings">
+          <button id="openVersions" class="setting setting-button" type="button" aria-haspopup="dialog">
+            <span>Version history</span>
+            <span class="setting-value"><span class="muted" id="appVersion"></span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></span>
+          </button>
+          <a class="setting setting-button" href="https://github.com/bar-assistant/data" target="_blank" rel="noopener">
+            <span>
+              <span class="setting-label">Recipes</span>
+              <span class="muted small">From Bar Assistant, open source (MIT)</span>
+            </span>
+            <span class="setting-value"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L17 7M9.5 7H17v7.5" /></svg></span>
+          </a>
+        </div>
+
+        <h2 class="section-title">Account</h2>
+        <div class="card settings">
+          <button id="openUsername" class="setting setting-button" type="button" aria-haspopup="dialog">
+            <span>
+              <span class="setting-label">Username</span>
+              <span class="muted small">The same in drinq, jim and traq</span>
+            </span>
+            <span class="setting-value"><span class="muted" id="profileUsername"></span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></span>
+          </button>
+          <button id="openSignups" class="setting setting-button" type="button" aria-haspopup="dialog" hidden>
+            <span>
+              <span class="setting-label">Sign-ups</span>
+              <span class="muted small">Approve new accounts</span>
+            </span>
+            <span class="setting-value"><span class="muted" id="signupCount"></span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></span>
+          </button>
+          <button id="signOutButton" class="setting setting-button danger" type="button">Log out</button>
+        </div>
+
+        <footer class="footer muted">
+          <span id="connection" class="connection">Checking Supabase…</span>
+        </footer>
+      </section>
+    </main>
+
+    <!-- Pill menu: liquid glass, like traq's and jim's -->
+    <nav class="tab-bar" id="tabBar" aria-label="Main" hidden>
+      <button class="tab active" type="button" data-view="drinks" aria-current="page">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-8 8.5zM12 13.5V20M8 20h8M7 8h10" /></svg>
+        <span>Drinks</span>
+      </button>
+      <button class="tab" type="button" data-view="profile">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>
+        <span>Profile</span>
+      </button>
+    </nav>
+
+    <!-- One drink: picture, ingredients, how to make it (drinks.js) -->
+    <dialog id="drinkDialog" class="sheet drink-sheet" aria-labelledby="drinkName">
+      <div class="drink-close">
+        <button id="drinkClose" class="glass-button" type="button" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </div>
+      <div id="drinkContent"></div>
+    </dialog>
+
+    <!-- Profile → Colour -->
+    <dialog id="colourDialog" class="sheet" aria-labelledby="colourTitle">
+      <div class="sheet-head">
+        <h2 id="colourTitle">Colour</h2>
+        <button type="button" class="icon-button" data-close aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </div>
+      <p class="muted small sheet-hint">Buttons and the menu take this colour.</p>
+      <div class="swatches" id="swatches" role="group" aria-labelledby="colourTitle"></div>
+    </dialog>
+
+    <!-- Every version and what changed (data/changelog.json) -->
+    <dialog id="versionDialog" class="sheet" aria-labelledby="versionTitle">
+      <div class="sheet-head">
+        <h2 id="versionTitle">Version history</h2>
+        <button type="button" class="icon-button" data-close aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </div>
+      <div id="versionList" class="version-list"><span class="muted">Loading…</span></div>
+    </dialog>
+
+    <!-- Your username (shared with traq and jim) -->
+    <dialog id="usernameDialog" class="sheet" aria-labelledby="usernameTitle">
+      <div class="sheet-head">
+        <h2 id="usernameTitle">Username</h2>
+        <button type="button" class="icon-button" data-close aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </div>
+      <form id="usernameForm" novalidate>
+        <p class="muted small sheet-hint">It's the same in drinq, jim and traq.</p>
+        <input id="usernameInput" type="text" maxlength="24" aria-label="Username" aria-describedby="usernameError" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="done" />
+        <p class="field-error small" id="usernameError" role="alert"></p>
+        <button class="primary-button wide" type="submit">Save username</button>
+      </form>
+    </dialog>
+
+    <!-- Admins: approve new accounts -->
+    <dialog id="signupsDialog" class="sheet" aria-labelledby="signupsTitle">
+      <div class="sheet-head">
+        <h2 id="signupsTitle">Sign-ups</h2>
+        <button type="button" class="icon-button" data-close aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </div>
+      <p class="muted small sheet-hint">Approving someone counts for drinq, jim and traq.</p>
+      <div id="signupList"></div>
+    </dialog>
+
+    <!-- popover: shows above open sheets too -->
+    <div id="toast" class="toast" role="status" popover="manual"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+    <script src="drinks.js?v=0.00.000" defer></script>
+    <script src="app.js?v=0.00.000" defer></script>
+  </body>
+</html>

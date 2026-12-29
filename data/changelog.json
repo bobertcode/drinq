@@ -1,0 +1,13 @@
+[
+  {
+    "version": "v0.00.000",
+    "date": "2026-12-29",
+    "changes": [
+      "Look up 801 drinks with pictures, ingredients and how to make them",
+      "Drinks are sorted by main liquor: vodka, gin, rum, tequila and more",
+      "Search by name or by ingredient",
+      "Profile with your accent colour, ml or oz, and this version history",
+      "The same login as traq and jim"
+    ]
+  }
+]

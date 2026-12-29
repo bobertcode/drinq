@@ -1,0 +1,169 @@
+// Makes data/drinks.json from the open Bar Assistant recipes (MIT licence).
+//
+//   git clone --depth 1 https://github.com/bar-assistant/data.git some-folder
+//   node scripts/build-drinks.mjs some-folder
+//
+// Drinks that are missing there live in data/extra-drinks.json and are added.
+// Pictures aren't copied: the app loads them from that same version of the
+// recipes (jsDelivr), and shows whose they are.
+
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const source = process.argv[2];
+if (!source) throw new Error("Usage: node scripts/build-drinks.mjs <folder with bar-assistant/data>");
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
+const commit = execFileSync("git", ["-C", source, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+
+function readAll(kind) {
+  const folder = path.join(source, "data", kind);
+  return fs.readdirSync(folder).map((id) => ({ ...readJson(path.join(folder, id, "data.json")), id }));
+}
+
+const ingredients = new Map(readAll("ingredients").map((item) => [item.id, item]));
+
+// ---------- Which liquor a drink belongs to ----------
+
+// The first of these found going up from an ingredient: tequila → mezcal → spirits
+const FAMILIES = {
+  vodka: "vodka",
+  gin: "gin",
+  "sugarcane-based-spirits": "rum",
+  tequila: "tequila",
+  mezcal: "mezcal",
+  whiskey: "whiskey",
+  brandy: "brandy",
+  spirits: "other",
+  aperitif: "aperitif",
+  "fortified-wine": "wine",
+  wines: "wine",
+  beer: "wine",
+  liqueurs: "liqueur",
+  "creme-de": "liqueur",
+  "pimms-1": "liqueur",
+  bitters: "bitters", // only counts when it's more than some dashes
+};
+const SPIRITS = ["vodka", "gin", "rum", "tequila", "mezcal", "whiskey", "brandy", "other"];
+// Sold as a wine, but drunk like Campari
+const LIKE_CAMPARI = ["aperitivo-cappelletti"];
+
+function family(id) {
+  if (LIKE_CAMPARI.includes(id)) return "aperitif";
+  for (let item = ingredients.get(id); item; item = ingredients.get(item._parent_id)) {
+    if (FAMILIES[item.id]) return FAMILIES[item.id];
+  }
+  return null;
+}
+
+const ML = { ml: 1, oz: 30, part: 30, parts: 30, shot: 40, cup: 240, bottle: 700, tablespoon: 15, tablespoons: 15, tsp: 5, teaspoon: 5, barspoon: 5, g: 1 };
+const volume = ({ amount, units }) => (/^top/.test(units) ? 60 : (amount || 0) * (ML[units] ?? 1));
+
+// The spirit there is most of. Without a real pour of one: the aperitif (a
+// spritz is about the Aperol, not the prosecco), else the wine or liqueur.
+// No spirit and called a spritz: with the other spritzes.
+function mainLiquor(list, isSpritz) {
+  const totals = {};
+  for (const item of list) {
+    const name = family(item._id);
+    if (name && !item.optional) totals[name] = (totals[name] || 0) + volume(item);
+  }
+  if (totals.bitters >= 15 && !SPIRITS.some((name) => totals[name])) totals.aperitif = (totals.aperitif || 0) + totals.bitters;
+  const most = (names) => names.filter((name) => totals[name]).sort((a, b) => totals[b] - totals[a])[0];
+  const spirit = most(SPIRITS);
+  const rest = most(["aperitif", "wine", "liqueur"]);
+  if (spirit && (!rest || totals[spirit] >= 22 || totals[spirit] >= totals[rest] / 2)) return spirit;
+  if (isSpritz && rest) return "aperitif";
+  if (totals.aperitif >= 15) return "aperitif";
+  return rest || spirit || "free";
+}
+
+// Shown first in the overview: the bartenders' association's (IBA) list, and these
+const WELL_KNOWN = [
+  "white-russian", "screwdriver", "gin-tonic", "gin-and-tonic", "gin-basil-smash", "tom-collins", "gimlet", "paloma", "tequila-spritz", "dark-n-stormy",
+  "hurricane", "gold-rush", "whiskey-highball", "mezcal-margarita", "mezcal-mule", "mezcal-sour", "oaxaca-negroni", "jack-rose", "campari-spritz",
+  "hugo-spritz", "limoncello-spritz", "negroni-sbagliato", "amaretto-sour", "b-52", "pimms-cup", "sangria", "absinthe-frappe", "shirley-temple", "mango-mule",
+];
+
+// ---------- Texts ----------
+
+const clean = (text) =>
+  (text || "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/\*\*|__/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/[ \t]+/g, " ")
+    .trim();
+
+// "1. Shake\n2. Strain" → ["Shake", "Strain"]
+const steps = (text) =>
+  clean(text)
+    .split(/\n+/)
+    .map((line) => line.replace(/^\s*(\d+\s*[.)]|[-*•])\s*/, "").trim())
+    .filter(Boolean);
+
+const UNITS = {
+  dashes: "dash", drops: "drop", topup: "top", topups: "top", parts: "part", slices: "slice", leaves: "leaf", sprigs: "sprig", scoops: "scoop",
+  chunks: "chunk", wedges: "wedge", stalks: "stalk", beans: "bean", wheels: "wheel", teaspoon: "tsp", tablespoon: "tbsp", tablespoons: "tbsp", strong: "", 1: "", whole: "",
+};
+
+const round = (value) => Math.round(value * 100) / 100;
+
+function ingredient(item) {
+  const unit = UNITS[item.units] ?? item.units ?? "";
+  const result = { name: item.name, amount: item.amount ? round(item.amount) : null, unit };
+  if (item.amount_max) result.max = round(item.amount_max);
+  const note = [item.optional && "optional", clean(item.note)].filter(Boolean).join(", ");
+  if (note) result.note = note;
+  const or = item.substitutes?.map((other) => other.name).filter(Boolean);
+  if (or?.length) result.or = or;
+  return result;
+}
+
+// A photo rather than an AI picture, if there is one
+function picture(images) {
+  const isAi = (image) => /\bAI\b/.test(image.copyright || "");
+  const sorted = [...images].sort((a, b) => a.sort - b.sort);
+  const image = sorted.find((item) => !isAi(item)) || sorted[0];
+  const file = image.uri.replace("file:///", "");
+  return { file, credit: isAi(image) ? "AI-generated picture" : clean(image.copyright).replace(/\s*\|\s*/g, ", ") };
+}
+
+// ---------- Together ----------
+
+const drinks = readAll("cocktails").map((item) => {
+  const { file, credit } = picture(item.images);
+  return {
+    id: item.id,
+    name: item.name.trim(),
+    liquor: mainLiquor(item.ingredients, /spritz/i.test([item.name, ...(item.tags || [])].join(" "))),
+    known: item.tags?.includes("IBA Cocktail") || WELL_KNOWN.includes(item.id) || undefined,
+    about: clean(item.description),
+    steps: steps(item.instructions),
+    garnish: clean(item.garnish),
+    glass: item.glass || "",
+    method: item.method || "",
+    abv: item.abv ? Math.round(item.abv) : undefined,
+    tags: item.tags || [],
+    ingredients: [...item.ingredients].sort((a, b) => a.sort - b.sort).map(ingredient),
+    image: `${item.id}/${file}`,
+    credit,
+    source: /^https?:\/\//.test(item.source || "") ? item.source : "",
+  };
+});
+
+const extra = readJson(path.join(root, "data/extra-drinks.json"));
+const all = [...drinks.filter((drink) => !extra.some((item) => item.id === drink.id)), ...extra];
+all.sort((a, b) => a.name.localeCompare(b.name, "en"));
+
+const result = { images: `https://cdn.jsdelivr.net/gh/bar-assistant/data@${commit}/data/cocktails/`, drinks: all };
+// One drink per line, so changes stay readable in git
+const text = `{"images":${JSON.stringify(result.images)},"drinks":[\n${all.map((drink) => JSON.stringify(drink)).join(",\n")}\n]}\n`;
+fs.writeFileSync(path.join(root, "data/drinks.json"), text);
+
+const counts = Object.groupBy(all, (drink) => drink.liquor);
+console.log(`${all.length} drinks:`, Object.fromEntries(Object.entries(counts).map(([name, list]) => [name, list.length])));

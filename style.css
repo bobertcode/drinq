@@ -1,0 +1,1042 @@
+/* drinq's look: Apple's dark appearance. Black and quiet greys, the system
+   font, and glass only on what floats (menu, back, close); the pictures of the
+   drinks bring the colour. The accent is your choice (Profile → Colour, app.js:
+   ACCENTS) and means "you can press this" or "you are here". */
+:root {
+  color-scheme: dark;
+  --tab-height: 66px; /* the floating pill menu */
+  --tab-gap: 12px;
+  --tab-bottom: calc(var(--tab-gap) + env(safe-area-inset-bottom)); /* from the screen edge, same as traq and jim */
+  /* The real screen height. On the iPhone home screen app.js sets it in px, as
+     iOS reports a page that is too short there (by the status bar) */
+  --app-height: 100%;
+  --screen-end: calc(100% - var(--app-height)); /* "bottom: 0" of the real screen */
+  --accent: #fb7185; /* set by app.js from your choice */
+  --bg: #000;
+  --surface: #1c1c1e; /* cards and sheets */
+  --raised: #2c2c2e; /* fields and cards on a sheet */
+  --line: #3a3a3c;
+  --text: #fff;
+  --muted: #aeaeb2; /* second line of text */
+  --faint: #8e8e93; /* arrows, never text */
+  --on-accent: #1a0a0e;
+  --red: #ff6961;
+  --glass: rgb(44 44 46 / 68%);
+  --accent-text: color-mix(in srgb, var(--accent) 65%, white);
+  --side: max(16px, calc(50% - 344px)); /* content is 688px wide at most */
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 17px/1.35 system-ui, -apple-system, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+
+:is(button, a, [tabindex]):focus-visible {
+  outline: 3px solid var(--accent-text);
+  outline-offset: 2px;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+a {
+  color: var(--accent-text);
+}
+
+input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: var(--raised);
+  color: var(--text);
+  caret-color: var(--accent);
+  outline: none;
+}
+
+input:focus {
+  border-color: var(--accent);
+}
+
+input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+:is(h1, h2) {
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.small {
+  font-size: 13px;
+}
+
+.danger {
+  color: var(--red) !important;
+}
+
+.wide {
+  width: 100%;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- Buttons ---------- */
+
+.primary-button,
+.secondary-button {
+  min-height: 50px;
+  padding: 11px 20px;
+  border-radius: 25px;
+  background: var(--raised);
+  font-weight: 600;
+  transition: transform 0.12s, opacity 0.15s;
+}
+
+.primary-button {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+:is(.primary-button, .secondary-button, .drink-card, .glass-button, .chip):active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+:is(.primary-button, .secondary-button):disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.link-button {
+  min-height: 44px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  color: var(--accent-text);
+  font-size: 15px;
+}
+
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--raised);
+  color: var(--muted);
+}
+
+/* Glass: only for what floats over the content */
+.glass-button,
+.tab-bar {
+  border: 1px solid rgb(255 255 255 / 14%);
+  background: var(--glass);
+  box-shadow:
+    0 8px 24px rgb(0 0 0 / 35%),
+    inset 0 1px 0 rgb(255 255 255 / 15%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+}
+
+.glass-button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  transition: transform 0.12s;
+}
+
+/* ---------- Login screen ---------- */
+
+.auth-gate {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 100dvh;
+  padding: calc(24px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom));
+}
+
+.brand {
+  margin-bottom: 24px;
+  text-align: center;
+}
+
+.brand-logo {
+  border-radius: 26px;
+}
+
+.brand-title {
+  margin: 12px 0 4px;
+  font-size: 44px;
+  letter-spacing: -0.03em;
+}
+
+.brand-slogan {
+  margin: 0;
+  color: var(--muted);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 400px;
+  margin: 0 auto;
+  padding: 20px;
+  border-radius: 26px;
+  background: var(--surface);
+}
+
+.panel-title {
+  font-weight: 600;
+}
+
+.panel-note {
+  margin: 0 0 4px;
+  font-size: 15px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.field > span {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.status {
+  max-width: 400px;
+  margin: 24px auto;
+  color: var(--muted);
+  text-align: center;
+}
+
+.status:empty {
+  display: none;
+}
+
+/* ---------- Pages ---------- */
+
+/* Logged in, the page itself never scrolls, only main does. So the browser's
+   toolbar, bouncing and short pages can't move the pill menu. */
+html:has(body:not(.locked)),
+body:not(.locked) {
+  height: 100%;
+  overflow: hidden;
+}
+
+/* iPhone home screen (class set by app.js): iOS draws nothing below the end of
+   the page, and thinks the screen is shorter than it is. So the page must be as
+   tall as the real screen, and must not be clipped with overflow: hidden. */
+html.home-screen:has(body),
+html.home-screen body:not(.locked) {
+  height: var(--app-height);
+  overflow: visible;
+  overscroll-behavior: none;
+}
+
+main {
+  position: fixed;
+  inset: 0 0 auto;
+  height: var(--app-height);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  /* Room at the bottom so the pill menu never covers the end of a page */
+  padding: calc(12px + env(safe-area-inset-top)) var(--side) calc(var(--tab-height) + var(--tab-bottom) + 32px);
+}
+
+.view-title {
+  margin: 8px 0;
+  font-size: 34px;
+  font-weight: 700;
+}
+
+.view-subtitle {
+  margin: -4px 0 16px;
+}
+
+.section-title {
+  margin: 28px 0 10px;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.card {
+  margin: 0 0 12px;
+  padding: 16px;
+  border-radius: 20px;
+  background: var(--surface);
+}
+
+.note {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #3f3a1a;
+  color: #fde68a;
+  font-size: 15px;
+}
+
+/* ---------- Drinks ---------- */
+
+/* Stays at the top while you scroll; the page goes under it */
+.search-bar {
+  position: sticky;
+  top: calc(-12px - env(safe-area-inset-top)); /* undo main's padding, which sticky adds */
+  z-index: 5;
+  margin: calc(-1 * env(safe-area-inset-top)) -16px 0;
+  padding: calc(8px + env(safe-area-inset-top)) 16px 8px;
+  background: linear-gradient(var(--bg) 80%, transparent);
+}
+
+.search-field {
+  position: relative;
+  display: block;
+}
+
+.search-field svg {
+  position: absolute;
+  top: 50%;
+  left: 14px;
+  color: var(--muted);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.search-field input {
+  padding-left: 42px;
+  border-radius: 24px;
+  background: var(--surface);
+}
+
+/* Rows that scroll sideways, up to the edge of the screen */
+.chips,
+.shelf-row {
+  display: flex;
+  overflow: auto hidden;
+  margin: 0 -16px;
+  padding: 4px 16px;
+  scroll-padding: 0 16px;
+  scrollbar-width: none;
+}
+
+.chips {
+  gap: 8px;
+}
+
+.chip {
+  flex: none;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 22px;
+  background: var(--surface);
+  font-size: 15px;
+  font-weight: 500;
+  transition: transform 0.12s;
+}
+
+.shelf {
+  margin-top: 20px;
+}
+
+.shelf-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.shelf-head h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.shelf-head .link-button {
+  flex: none;
+  margin-right: -8px;
+}
+
+.shelf-row {
+  gap: 12px;
+  scroll-snap-type: x proximity;
+}
+
+.shelf-row .drink-card {
+  flex: none;
+  width: 148px;
+  scroll-snap-align: start;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 20px 12px;
+}
+
+.drink-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  border-radius: 18px;
+  text-align: left;
+  transition: transform 0.12s;
+}
+
+.photo {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--surface);
+  color: var(--faint);
+}
+
+.photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: cover;
+}
+
+.photo svg {
+  width: 40px;
+  height: 40px;
+  stroke-width: 1.5;
+}
+
+.drink-card .photo {
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  margin-bottom: 8px;
+  border-radius: 18px;
+}
+
+.drink-card-name {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.drink-card-text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* Search results */
+.drink-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 0;
+  text-align: left;
+}
+
+.drink-row + .drink-row {
+  border-top: 1px solid var(--surface);
+}
+
+.drink-row .photo {
+  width: 60px;
+  height: 60px;
+  flex: none;
+  border-radius: 12px;
+}
+
+.drink-row-text {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.drink-row .drink-card-name {
+  font-size: 17px;
+}
+
+.drink-row .drink-card-text {
+  -webkit-line-clamp: 1;
+}
+
+.drink-row > svg {
+  color: var(--faint);
+}
+
+/* A liquor's page: the back button floats */
+.nav-bar {
+  position: sticky;
+  top: 0; /* main's padding keeps it below the status bar */
+  z-index: 5;
+  width: 44px;
+}
+
+/* ---------- One drink ---------- */
+
+.drink-close {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  justify-content: flex-end;
+  height: 0;
+}
+
+.drink-close .glass-button {
+  position: relative;
+  top: 14px;
+}
+
+.hero {
+  margin: 0 -18px;
+}
+
+.hero .photo {
+  height: min(58dvh, 520px);
+}
+
+.drink-name {
+  margin: 18px 0 4px;
+  font-size: 34px;
+}
+
+.drink-facts {
+  margin: 0;
+  font-size: 15px;
+}
+
+.drink-sheet .card {
+  background: var(--raised);
+}
+
+.ingredients {
+  padding: 0 16px;
+  list-style: none;
+}
+
+.ingredient {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 48px;
+  padding: 10px 0;
+}
+
+.ingredient + .ingredient {
+  border-top: 1px solid var(--line);
+}
+
+.ingredient-name {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.ingredient-amount {
+  flex: none;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.steps {
+  display: grid;
+  gap: 12px;
+  padding-left: 40px;
+}
+
+.steps li::marker {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.about {
+  margin: 0;
+  color: var(--muted);
+  white-space: pre-line;
+}
+
+.credit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 16px;
+  margin: 20px 0 0;
+}
+
+.credit a {
+  padding: 13px 0;
+}
+
+/* ---------- Pill menu: floating liquid glass (like traq's and jim's) ---------- */
+
+.tab-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--screen-end) + var(--tab-bottom));
+  z-index: 10;
+  display: flex;
+  width: min(240px, calc(100% - 24px));
+  margin: 0 auto;
+  padding: 5px;
+  border-radius: 999px;
+}
+
+/* Highlight capsule that slides under the active tab (--tab-index: app.js) */
+.tab-bar::before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  left: 5px;
+  width: calc((100% - 10px) / 2);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 14%);
+  transform: translateX(calc(var(--tab-index, 0) * 100%));
+  transition: transform 0.4s cubic-bezier(0.3, 1.25, 0.4, 1);
+}
+
+.tab {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  height: 54px;
+  border-radius: 999px;
+  color: #e5e5ea; /* on glass: readable over any picture */
+  font-size: 12px;
+  font-weight: 550;
+  transition: color 0.2s;
+}
+
+.tab.active {
+  color: var(--accent-text);
+}
+
+.tab svg {
+  width: 22px;
+  height: 22px;
+}
+
+/* ---------- Sheets (dialogs) ---------- */
+
+dialog.sheet {
+  width: min(520px, calc(100% - 24px));
+  max-height: 85dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 18px 22px;
+  border: 0;
+  border-radius: 26px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+dialog.sheet[open] {
+  animation: sheet-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+dialog::backdrop {
+  bottom: var(--screen-end, 0);
+  height: auto;
+  background: rgb(0 0 0 / 60%);
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(40%);
+    opacity: 0;
+  }
+}
+
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 0 12px;
+}
+
+.sheet-head h2 {
+  margin: 0;
+  font-size: 22px;
+}
+
+.sheet-hint {
+  margin: 0 0 14px;
+}
+
+/* Phones: sheets come up from the bottom */
+@media (max-width: 600px) {
+  dialog.sheet {
+    bottom: var(--screen-end);
+    width: 100%;
+    max-width: 100%;
+    margin: auto 0 0;
+    padding-bottom: calc(22px + env(safe-area-inset-bottom));
+    border-radius: 26px 26px 0 0;
+  }
+
+  dialog.drink-sheet {
+    height: calc(var(--app-height) - env(safe-area-inset-top) - 12px);
+    max-height: none;
+  }
+}
+
+/* ---------- Profile ---------- */
+
+.profile-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 8px 0 16px;
+}
+
+.profile-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.profile-name {
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 20%, var(--surface));
+  color: var(--accent-text);
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.settings {
+  padding: 0;
+  overflow: hidden;
+}
+
+.setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 52px;
+  padding: 10px 16px;
+}
+
+.setting + .setting {
+  border-top: 1px solid var(--line);
+}
+
+.setting-button {
+  width: 100%;
+  color: inherit;
+  text-align: left;
+  text-decoration: none;
+}
+
+.setting-button:focus-visible {
+  outline-offset: -3px;
+}
+
+.setting-button:active {
+  background: var(--raised);
+}
+
+.setting-label {
+  display: block;
+}
+
+.setting-value {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.setting-value svg {
+  color: var(--faint);
+}
+
+.current-swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.segmented {
+  display: flex;
+  flex: none;
+  padding: 3px;
+  border-radius: 25px;
+  background: var(--raised);
+}
+
+.segmented button {
+  min-width: 56px;
+  min-height: 44px;
+  border-radius: 22px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.segmented button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px 8px;
+  padding-bottom: 8px;
+}
+
+.swatch {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  border-radius: 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.swatch-dot {
+  width: 48px;
+  height: 48px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--swatch);
+  transition: box-shadow 0.2s;
+}
+
+.swatch[aria-pressed="true"] {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.swatch[aria-pressed="true"] .swatch-dot {
+  box-shadow:
+    0 0 0 3px var(--surface),
+    0 0 0 5px var(--swatch);
+}
+
+.version-entry {
+  padding: 14px 0;
+}
+
+.version-entry + .version-entry {
+  border-top: 1px solid var(--line);
+}
+
+.version-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.version-name {
+  font-weight: 700;
+}
+
+.version-latest {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.version-date {
+  margin-left: auto;
+  font-size: 13px;
+}
+
+.version-changes {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.field-error {
+  min-height: 20px;
+  margin: 8px 0 12px;
+  color: var(--red);
+}
+
+.signup-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 0;
+}
+
+.signup-row + .signup-row {
+  border-top: 1px solid var(--line);
+}
+
+.signup-text {
+  display: flex;
+  flex: 1 1 180px;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pill {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 22px;
+  background: var(--raised);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.pill.strong {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.footer {
+  margin-top: 24px;
+  font-size: 13px;
+}
+
+.connection::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--faint);
+}
+
+.connection.ok::before {
+  background: #4ade80;
+}
+
+.connection.bad::before {
+  background: var(--red);
+}
+
+/* ---------- Toast: above the pill menu ---------- */
+
+.toast {
+  position: fixed;
+  inset: auto auto calc(var(--screen-end) + var(--tab-height) + var(--tab-bottom) + var(--tab-gap)) 50%;
+  max-width: calc(100% - 32px);
+  margin: 0;
+  padding: 12px 18px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--text);
+  color: #000;
+  transform: translateX(-50%);
+}
+
+/* ---------- Your phone's accessibility settings ---------- */
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .glass-button,
+  .tab-bar {
+    background: var(--raised);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}
