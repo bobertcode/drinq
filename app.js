@@ -224,10 +224,8 @@ function swatch(item) {
 }
 
 $("openColours").addEventListener("click", () => {
-  $("colourDialog").showModal();
-  const chosen = $("swatches").querySelector('[aria-pressed="true"]');
-  chosen?.focus({ preventScroll: true });
-  chosen?.scrollIntoView({ block: "center" });
+  openSheet($("colourDialog"));
+  $("swatches").querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: "center" });
 });
 
 $("unitSwitch").addEventListener("click", (event) => {
@@ -495,7 +493,7 @@ async function checkConnection() {
 $("openUsername").addEventListener("click", () => {
   $("usernameInput").value = username || "";
   $("usernameError").textContent = "";
-  $("usernameDialog").showModal();
+  openSheet($("usernameDialog"));
 });
 
 $("usernameForm").addEventListener("submit", (event) => {
@@ -526,7 +524,7 @@ const MEMBER_STATUS = { pending: "Waiting", approved: "Approved", rejected: "No 
 
 $("openSignups").addEventListener("click", () => {
   renderSignups();
-  $("signupsDialog").showModal();
+  openSheet($("signupsDialog"));
   refreshSignups();
 });
 
@@ -614,7 +612,7 @@ function renderVersionHistory() {
 
 $("openVersions").addEventListener("click", () => {
   renderVersionHistory();
-  $("versionDialog").showModal();
+  openSheet($("versionDialog"));
   $("versionDialog").scrollTop = 0;
 });
 

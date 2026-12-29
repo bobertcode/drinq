@@ -90,15 +90,19 @@ const WELL_KNOWN = [
 // ---------- How strong it is ----------
 // The recipes have it (alcohol by volume, with the melted ice counted in). It's
 // worked out the same way here where it's missing or can't be right: some
-// liquors are listed without their strength.
+// liquors are listed without their strength, or with a wrong one.
 
 const STRENGTHS = {
   rum: 40, "gentian-liqueur": 18, "sparkling-wine": 11.5, fino: 15, "creme-de-banane": 20, "chamomile-liqueur": 25,
-  "bacon-fat-infused-bourbon": 40, "fig-infused-mezcal": 40, bitters: 44, "bouquet-bitters": 44,
+  "bacon-fat-infused-bourbon": 40, "fig-infused-mezcal": 40, bitters: 44, "bouquet-bitters": 44, "vanilla-extract": 35,
+  // Listed, but not what's on the usual bottle
+  "pimms-1": 25, "punt-e-mes": 16, "creme-de-mure": 16, "rose-wine": 12, "sloe-gin": 26, "coconut-rum": 21, sake: 15, grappa: 40,
 };
 const RECALCULATE = ["sangria"]; // listed as 21%, from a bottle of 12% wine
 const POURED = { ml: 1, oz: 30, part: 30, shot: 30, bottle: 750, tablespoon: 15, tsp: 5, teaspoon: 5, barspoon: 5, dash: 0.8, dashes: 0.8, drop: 0.05, drops: 0.05 };
 const dilution = Object.fromEntries(readJson(path.join(source, "data/base_methods.json")).map((item) => [item.name, item.dilution_percentage]));
+
+const strengthOf = (id) => STRENGTHS[id] ?? ingredients.get(id)?.strength ?? 0;
 
 // list: [{ ml, strength }]
 function strength(list, method) {
@@ -110,9 +114,9 @@ function strength(list, method) {
 function abv(item) {
   const list = item.ingredients.map((part) => ({
     ml: part._id === "crushed-ice" ? 0 : /^top/.test(part.units) ? 60 : (part.amount || 0) * (POURED[part.units] || 0),
-    strength: STRENGTHS[part._id] ?? ingredients.get(part._id).strength ?? 0,
+    strength: strengthOf(part._id),
   }));
-  const unsure = !item.abv || RECALCULATE.includes(item.id) || item.ingredients.some((part) => STRENGTHS[part._id]);
+  const unsure = !item.abv || RECALCULATE.includes(item.id) || item.ingredients.some((part) => part._id in STRENGTHS);
   const value = unsure ? strength(list, item.method) : item.abv;
   return value >= 1 ? Math.round(value) : Math.round(value * 10) / 10;
 }
@@ -146,6 +150,7 @@ const round = (value) => Math.round(value * 100) / 100;
 function ingredient(item) {
   const unit = UNITS[item.units] ?? item.units ?? "";
   const result = { name: item.name, amount: item.amount ? round(item.amount) : null, unit };
+  if (strengthOf(item._id)) result.abv = strengthOf(item._id);
   if (item.amount_max) result.max = round(item.amount_max);
   const note = [item.optional && "optional", clean(item.note)].filter(Boolean).join(", ");
   if (note) result.note = note;

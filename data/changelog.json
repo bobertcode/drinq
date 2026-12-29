@@ -1,5 +1,14 @@
 [
   {
+    "version": "v0.00.002",
+    "date": "2026-12-29",
+    "changes": [
+      "Ingredients with alcohol show how strong they are, like Prosecco 11%",
+      "The X is no longer highlighted when a menu opens",
+      "Corrected the strength of some liquors, like Pimm's and Punt e Mes, and of the drinks with them"
+    ]
+  },
+  {
     "version": "v0.00.001",
     "date": "2026-12-29",
     "changes": [

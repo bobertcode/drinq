@@ -16,8 +16,8 @@
     "abv": 9,
     "tags": ["Spritz", "Fruity", "Summer"],
     "ingredients": [
-      { "name": "Prosecco", "amount": 90, "unit": "ml" },
-      { "name": "Sarti Rosa", "amount": 60, "unit": "ml" },
+      { "name": "Prosecco", "abv": 11, "amount": 90, "unit": "ml" },
+      { "name": "Sarti Rosa", "abv": 14, "amount": 60, "unit": "ml" },
       { "name": "Club soda", "amount": 30, "unit": "ml" }
     ],
     "image": "./pictures/sarti-spritz.svg",

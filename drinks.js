@@ -56,6 +56,17 @@ const searchable = (text) =>
     .replace(/[\u0300-\u036f'’‘.]/g, "")
     .toLowerCase();
 
+// Opens a sheet without putting the focus on its first button (browsers do that
+// by themselves, and then the X lights up). Tab still goes to the buttons.
+function openSheet(dialog) {
+  dialog.tabIndex = -1;
+  dialog.showModal();
+  dialog.focus({ preventScroll: true });
+}
+
+// Pressed with a keyboard, not tapped: only then does moving the focus help
+const byKeyboard = (event) => event.detail === 0;
+
 // ---------- Loading ----------
 
 let drinksRequest = null;
@@ -242,10 +253,10 @@ function closeSearch() {
 $("searchOpen").addEventListener("click", openSearch);
 // The X: deletes what you typed and you can type on; when it's empty, closes
 $("searchClear").addEventListener("pointerdown", (event) => event.preventDefault()); // keeps the keyboard open
-$("searchClear").addEventListener("click", () => {
+$("searchClear").addEventListener("click", (event) => {
   if (!$("drinkSearch").value) {
     closeSearch();
-    $("searchOpen").focus();
+    if (byKeyboard(event)) $("searchOpen").focus();
     return;
   }
   $("drinkSearch").value = "";
@@ -346,9 +357,9 @@ function strengthText(abv) {
 // ml | Parts (or oz | Parts)
 function measureSwitch() {
   const option = (text, parts) => {
-    const button = el("button", { type: "button", textContent: text, onclick: () => {
+    const button = el("button", { type: "button", textContent: text, onclick: (event) => {
       setPreferences({ parts }); // app.js; draws the ingredients again
-      $("drinkContent").querySelector('.segmented [aria-pressed="true"]')?.focus({ preventScroll: true });
+      if (byKeyboard(event)) $("drinkContent").querySelector('.segmented [aria-pressed="true"]')?.focus({ preventScroll: true });
     } });
     button.setAttribute("aria-pressed", String(showParts === parts));
     return button;
@@ -361,10 +372,13 @@ function measureSwitch() {
 
 function ingredientRow(item, size) {
   const notes = [item.note, item.or && `or ${item.or.join(", ")}`].filter(Boolean).join(" · ");
+  const alcohol = item.abv
+    ? el("span", { className: "muted small ingredient-abv" }, `${Math.round(item.abv * 10) / 10}%`, el("span", { className: "sr-only", textContent: " alcohol" }))
+    : null;
   return el(
     "li",
     { className: "ingredient" },
-    el("span", { className: "ingredient-name" }, item.name, notes ? el("span", { className: "muted small", textContent: notes }) : null),
+    el("span", { className: "ingredient-name" }, el("span", {}, item.name, alcohol && " ", alcohol), notes ? el("span", { className: "muted small", textContent: notes }) : null),
     el("span", { className: "ingredient-amount", textContent: size && isPoured(item) ? partsText(item, size) : measure(item) }),
   );
 }
@@ -418,7 +432,7 @@ function showDrink(drink) {
   openDrink = drink;
   renderDrink();
   placeDrink(0);
-  if (!dialog.open) dialog.showModal();
+  if (!dialog.open) openSheet(dialog);
   dialog.scrollTop = 0;
 }
 

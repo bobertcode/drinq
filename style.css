@@ -44,7 +44,7 @@ body {
   -webkit-text-size-adjust: 100%;
 }
 
-:is(button, a, [tabindex]):focus-visible {
+:is(button, a):focus-visible {
   outline: 3px solid var(--accent-text);
   outline-offset: 2px;
 }
@@ -128,6 +128,11 @@ svg {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+dialog:focus,
+dialog:focus-visible {
+  outline: none; /* the sheet itself, focused when it opens (drinks.js: openSheet) */
 }
 
 /* ---------- Buttons ---------- */
@@ -593,6 +598,11 @@ main {
   display: flex;
   min-width: 0;
   flex-direction: column;
+}
+
+.ingredient-abv {
+  margin-left: 4px;
+  white-space: nowrap;
 }
 
 .ingredient-amount {
