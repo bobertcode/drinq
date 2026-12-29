@@ -154,6 +154,18 @@ let measureUnit = store.get("unit") === "oz" ? "oz" : "ml";
 let showParts = store.get("parts") === "true"; // a drink's ingredients: parts instead of ml / oz
 let hand = store.get("hand") === "left" ? "left" : "right"; // the side of the search button
 
+function readFavourites(value) {
+  if (typeof value === "string") {
+    try {
+      value = JSON.parse(value);
+    } catch {
+      value = null;
+    }
+  }
+  return [...new Set((Array.isArray(value) ? value : []).filter((id) => typeof id === "string"))];
+}
+let favourites = readFavourites(store.get("favourites")); // drink ids, the newest first
+
 function renderSettings() {
   const { name, color } = ACCENTS.find((item) => item.id === accent);
   document.documentElement.style.setProperty("--accent", color);
@@ -165,8 +177,9 @@ function renderSettings() {
   document.querySelectorAll("#unitSwitch [data-unit]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.unit === measureUnit)));
 }
 
-// settings: { accent, unit, parts, hand } (any of them)
+// settings: { accent, unit, parts, hand, favourites } (any of them)
 function setPreferences(settings, { save = true } = {}) {
+  const measures = `${measureUnit} ${showParts}`;
   if (isAccent(settings.accent)) accent = settings.accent;
   if (settings.unit === "ml" || settings.unit === "oz") measureUnit = settings.unit;
   if (typeof settings.parts === "boolean") showParts = settings.parts;
@@ -176,7 +189,13 @@ function setPreferences(settings, { save = true } = {}) {
   store.set("accent", accent);
   store.set("unit", measureUnit);
   renderSettings();
-  renderDrink(); // drinks.js: the open drink's measures
+  // drinks.js
+  if (measures !== `${measureUnit} ${showParts}`) renderDrink();
+  if ("favourites" in settings && JSON.stringify(readFavourites(settings.favourites)) !== JSON.stringify(favourites)) {
+    favourites = readFavourites(settings.favourites);
+    store.set("favourites", JSON.stringify(favourites));
+    renderFavourites();
+  }
   if (save) saveSettings();
 }
 
@@ -186,15 +205,42 @@ async function loadSettings() {
     if (!notSetUp(error)) console.error(error);
     return;
   }
+  // Changed here since (or while offline): this device's settings are newer
+  if (store.get("unsaved") === "true") return saveSettings();
   if (data?.settings) setPreferences(data.settings, { save: false });
 }
 
-async function saveSettings() {
-  if (!user || !sb) return;
-  const { error } = await sb
-    .from("user_settings")
-    .upsert({ user_id: user.id, settings: { accent, unit: measureUnit, parts: showParts, hand }, updated_at: new Date().toISOString() });
-  if (error && !notSetUp(error)) console.error(error);
+// One at a time, so an older save never lands on top of a newer one
+let saving = Promise.resolve();
+let changes = 0;
+function saveSettings() {
+  store.set("unsaved", "true"); // until the account has it
+  changes += 1;
+  saving = saving.then(async () => {
+    if (!user || !sb) return;
+    const change = changes;
+    const { error } = await sb
+      .from("user_settings")
+      .upsert({ user_id: user.id, settings: { accent, unit: measureUnit, parts: showParts, hand, favourites }, updated_at: new Date().toISOString() });
+    if (!error && change === changes) store.set("unsaved", "false");
+    if (error && !notSetUp(error)) console.error(error);
+  }).catch((error) => console.error(error));
+  return saving;
+}
+
+// Back in the app: what you changed on another device
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && user) loadSettings().catch((error) => console.error(error));
+});
+
+// Favourites are personal: another account on this device starts without them
+function checkOwner() {
+  const owner = store.get("owner");
+  if (owner && owner !== user.id) {
+    store.set("unsaved", "false");
+    setPreferences({ favourites: [] }, { save: false });
+  }
+  store.set("owner", user.id);
 }
 
 $("swatches").replaceChildren(
@@ -444,7 +490,7 @@ document.querySelectorAll("dialog").forEach((dialog) => {
     const box = dialog.getBoundingClientRect();
     const outside = event.target === dialog && event.detail > 0 && (event.clientY < box.top || event.clientY > box.bottom || event.clientX < box.left || event.clientX > box.right);
     if (!outside && !event.target.closest("[data-close]")) return;
-    if (dialog.id === "drinkDialog") goBack();
+    if (dialog.id === "drinkDialog") closeDrink();
     else dialog.close();
   });
 });
@@ -649,6 +695,7 @@ async function onSession(session) {
   // Token refreshes also land here: load the account's data only once
   if (sessionUserId === user.id) return;
   sessionUserId = user.id;
+  checkOwner();
   route();
   const results = await Promise.allSettled([loadMemberStatus(), loadUsername(), loadSettings(), loadMembers()]);
   results.filter((result) => result.status === "rejected").forEach((result) => console.error(result.reason));

@@ -20,6 +20,7 @@ function icon(path) {
 }
 
 const GLASS = "M4 5h16l-8 8.5zM12 13.5V20M8 20h8M7 8h10";
+const HEART = "M12 20.5C6.5 16.4 3 13.1 3 9a4.8 4.8 0 0 1 9-2.3A4.8 4.8 0 0 1 21 9c0 4.1-3.5 7.4-9 11.5z";
 const CHEVRON = "M9 6l6 6-6 6";
 
 // Main liquors, in the order of the overview (ids: scripts/build-drinks.mjs)
@@ -38,6 +39,9 @@ const LIQUORS = [
   ["free", "No & Low Alcohol"],
 ].map(([id, name]) => ({ id, name }));
 
+// Your favourites have a page like a liquor's. Which they are: app.js (settings)
+const FAVOURITES = { id: "favourites", name: "Favourites" };
+
 const SHELF_SIZE = 12;
 const MAX_RESULTS = 100;
 
@@ -46,8 +50,11 @@ let imageBase = "";
 let openDrink = null; // the drink in the sheet
 
 const drinkById = (id) => drinks?.find((drink) => drink.id === id);
-const liquorById = (id) => LIQUORS.find((liquor) => liquor.id === id);
-const drinksOf = (liquorId) => drinks.filter((drink) => drink.liquor === liquorId);
+const liquorById = (id) => (id === FAVOURITES.id ? FAVOURITES : LIQUORS.find((liquor) => liquor.id === id));
+const isFavourite = (drink) => favourites.includes(drink.id);
+// Favourites: the newest first
+const drinksOf = (liquorId) =>
+  liquorId === FAVOURITES.id ? favourites.map(drinkById).filter(Boolean) : drinks.filter((drink) => drink.liquor === liquorId);
 
 // "Piña" is found by "pina", "Bee’s" by "bees"
 const searchable = (text) =>
@@ -117,28 +124,48 @@ const imageUrl = (drink) => (drink.image.startsWith("./") ? drink.image : imageB
 // The picture in its frame; a glass when it doesn't load
 function photo(drink, { alt = "", eager = false } = {}) {
   const frame = el("span", { className: "photo" });
-  const image = el("img", { alt, decoding: "async", loading: eager ? "eager" : "lazy", src: imageUrl(drink) });
-  image.addEventListener("error", () => frame.replaceChildren(icon(GLASS)), { once: true });
+  const image = el("img", { alt, decoding: eager ? "sync" : "async", loading: eager ? "eager" : "lazy", src: imageUrl(drink) });
+  image.addEventListener("error", () => image.replaceWith(icon(GLASS)), { once: true });
   frame.append(image);
   return frame;
 }
 
 const mainIngredients = (drink) => [...new Set(drink.ingredients.map((item) => item.name))].slice(0, 3).join(", ");
 
-const card = (drink) =>
-  el(
+// A card or row that opens its drink. Favourites have a small heart on the picture
+function drinkButton(drink, className, ...children) {
+  const picture = photo(drink);
+  picture.append(el("span", { className: "heart-mark" }, icon(HEART), el("span", { className: "sr-only", textContent: "Favourite" })));
+  const button = el(
     "button",
-    { type: "button", className: "drink-card", onclick: () => go(`#drink/${drink.id}`) },
-    photo(drink),
+    {
+      type: "button",
+      className,
+      onclick: () => {
+        growFrom = picture;
+        go(`#drink/${drink.id}`);
+      },
+    },
+    picture,
+    ...children,
+  );
+  button.dataset.drink = drink.id;
+  button.classList.toggle("favourite", isFavourite(drink));
+  return button;
+}
+
+const card = (drink) =>
+  drinkButton(
+    drink,
+    "drink-card",
     el("span", { className: "drink-card-name", textContent: drink.name }),
     el("span", { className: "muted small drink-card-text", textContent: mainIngredients(drink) }),
   );
 
 const row = (drink) =>
-  el(
-    "button",
-    { type: "button", className: "drink-row", onclick: () => go(`#drink/${drink.id}`) },
-    photo(drink),
+  drinkButton(
+    drink,
+    "drink-row",
     el(
       "span",
       { className: "drink-row-text" },
@@ -159,24 +186,57 @@ function renderOverview() {
   );
   $("shelves").replaceChildren(
     ...liquors.map((liquor) => {
+      // The well-known ones first; all of them are on the liquor's page
       const list = drinksOf(liquor.id);
-      // The well-known ones first; all of them, A to Z, are on the liquor's page
-      const shelf = [...list.filter((drink) => drink.known), ...list.filter((drink) => !drink.known)].slice(0, SHELF_SIZE);
-      const open = () => go(`#liquor/${liquor.id}`);
-      return el(
-        "section",
-        { className: "shelf" },
-        el(
-          "div",
-          { className: "shelf-head" },
-          el("h2", { textContent: liquor.name }),
-          el("button", { type: "button", className: "link-button", ariaLabel: `See all ${countText(list.length)}: ${liquor.name}`, textContent: `See All ${list.length}`, onclick: open }),
-        ),
-        el("div", { className: "shelf-row" }, ...shelf.map(card)),
-      );
+      return shelf(liquor, [...list.filter((drink) => drink.known), ...list.filter((drink) => !drink.known)]);
     }),
   );
+  renderFavourites();
 }
+
+const shelf = (liquor, list) =>
+  el(
+    "section",
+    { className: "shelf" },
+    el(
+      "div",
+      { className: "shelf-head" },
+      el("h2", { textContent: liquor.name }),
+      el("button", {
+        type: "button",
+        className: "link-button",
+        ariaLabel: `See all ${countText(list.length)}: ${liquor.name}`,
+        textContent: `See All ${list.length}`,
+        onclick: () => go(`#liquor/${liquor.id}`),
+      }),
+    ),
+    el("div", { className: "shelf-row" }, ...list.slice(0, SHELF_SIZE).map(card)),
+  );
+
+// ---------- Favourites ----------
+
+// After every change: the shelf at the top, the hearts and the open drink's button
+function renderFavourites() {
+  if (!drinks) return;
+  // The shelf appears or goes above what you're looking at: that stays in place
+  const before = $("shelves").getBoundingClientRect().top;
+  const list = drinksOf(FAVOURITES.id);
+  $("favourites").replaceChildren(...(list.length ? [shelf(FAVOURITES, list)] : []));
+  if ($("app").scrollTop > 0) $("app").scrollTop += $("shelves").getBoundingClientRect().top - before;
+
+  document.querySelectorAll("[data-drink]").forEach((button) => button.classList.toggle("favourite", favourites.includes(button.dataset.drink)));
+  if (openDrink) $("drinkFavourite").setAttribute("aria-pressed", String(isFavourite(openDrink)));
+
+  // A liquor's page puts them first the next time you open it; now it would jump
+  delete $("liquorGrid").dataset.liquor;
+  if (currentPage === `liquor/${FAVOURITES.id}`) renderLiquor(FAVOURITES.id);
+}
+
+$("drinkFavourite").addEventListener("click", () => {
+  if (!openDrink) return;
+  const { id } = openDrink;
+  setPreferences({ favourites: favourites.includes(id) ? favourites.filter((other) => other !== id) : [id, ...favourites] }); // app.js
+});
 
 // ---------- One liquor ----------
 
@@ -185,9 +245,11 @@ function renderLiquor(id) {
   const list = drinksOf(id);
   $("liquorTitle").textContent = liquor.name;
   $("liquorCount").textContent = countText(list.length);
+  $("noFavourites").hidden = list.length > 0;
   if ($("liquorGrid").dataset.liquor === id) return; // still there from before
   $("liquorGrid").dataset.liquor = id;
-  $("liquorGrid").replaceChildren(...list.map(card));
+  // Your favourites first, then A to Z
+  $("liquorGrid").replaceChildren(...[...list.filter(isFavourite), ...list.filter((drink) => !isFavourite(drink))].map(card));
 }
 
 $("liquorBack").addEventListener("click", () => goBack());
@@ -417,6 +479,8 @@ function renderDrink() {
 
 const lessMotion = matchMedia("(prefers-reduced-motion: reduce)");
 let closing = null; // the card's way down, while it's going
+let growing = null; // and its way up
+let growFrom = null; // the picture you tapped
 
 function placeDrink(y) {
   const dialog = $("drinkDialog");
@@ -427,17 +491,52 @@ function placeDrink(y) {
 
 function showDrink(drink) {
   const dialog = $("drinkDialog");
+  const from = growFrom?.isConnected && !lessMotion.matches ? growFrom.getBoundingClientRect() : null;
+  growFrom = null;
   closing?.cancel();
   closing = null;
   openDrink = drink;
   renderDrink();
+  $("drinkFavourite").setAttribute("aria-pressed", String(isFavourite(drink)));
   placeDrink(0);
-  if (!dialog.open) openSheet(dialog);
+  dialog.classList.toggle("grows", Boolean(from?.width)); // instead of coming up from the bottom
+  const wasOpen = dialog.open;
+  if (!wasOpen) openSheet(dialog);
   dialog.scrollTop = 0;
+  if (from?.width && !wasOpen) growDrink(from);
 }
 
-// Snaps down, from wherever the card is (your finger may have pulled it)
-function hideDrink() {
+// The card starts as the picture you tapped: as small, in the same place, and
+// showing only its own picture. From there it grows into its frame.
+function growDrink(from) {
+  const dialog = $("drinkDialog");
+  const to = dialog.getBoundingClientRect();
+  const scale = from.width / to.width;
+  const hidden = Math.max(0, to.height - from.height / scale);
+  const corner = parseFloat(getComputedStyle(dialog).borderTopLeftRadius);
+  const animation = dialog.animate(
+    [
+      {
+        transformOrigin: "0 0",
+        transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${scale})`,
+        clipPath: `inset(0 0 ${hidden}px 0 round ${18 / scale}px)`,
+      },
+      { transformOrigin: "0 0", transform: "translate(0, 0) scale(1)", clipPath: `inset(0 0 0 0 round ${corner}px)` },
+    ],
+    { duration: 380, easing: "cubic-bezier(0.2, 0.85, 0.25, 1)" },
+  );
+  growing = animation;
+  animation.onfinish = () => (growing = null);
+}
+
+function stopGrowing() {
+  growing?.cancel();
+  growing = null;
+}
+
+// Snaps down, from wherever the card is. speed: your finger's, in px per ms, so
+// a pulled card goes on without a pause
+function hideDrink({ speed = 0, pulled = false } = {}) {
   const dialog = $("drinkDialog");
   openDrink = null;
   if (!dialog.open || closing) return;
@@ -446,11 +545,13 @@ function hideDrink() {
     placeDrink(0);
     return;
   }
+  stopGrowing();
   const from = getComputedStyle(dialog).transform;
+  const way = innerHeight - dialog.getBoundingClientRect().top;
   dialog.style.setProperty("--shade", "0");
   const animation = dialog.animate([{ transform: from }, { transform: `translateY(${innerHeight - dialog.offsetTop}px)` }], {
-    duration: 260,
-    easing: "cubic-bezier(0.4, 0, 0.9, 0.6)",
+    duration: pulled ? Math.min(150, Math.max(80, way / Math.max(speed, 0.1))) : 200,
+    easing: pulled ? "linear" : "cubic-bezier(0.4, 0, 0.9, 0.6)",
     fill: "forwards",
   });
   closing = animation;
@@ -462,19 +563,25 @@ function hideDrink() {
   };
 }
 
-$("drinkClose").addEventListener("click", () => goBack());
+// Down first: the browser takes a moment to go back
+function closeDrink(how) {
+  goBack();
+  hideDrink(how);
+}
+
+$("drinkClose").addEventListener("click", () => closeDrink());
 // Escape, or Android's back gesture: leave the drink's address too
 $("drinkDialog").addEventListener("cancel", (event) => {
   event.preventDefault();
-  goBack();
+  closeDrink();
 });
 
 // Pull the card down to close it: at the top of the card it follows your finger.
 // Far enough or a quick flick closes it, otherwise it springs back.
 {
   const dialog = $("drinkDialog");
-  const CLOSE_AT = 110; // px
-  const FLICK = 0.6; // px per ms
+  const CLOSE_AT = 70; // px
+  const FLICK = 0.4; // px per ms
   let start = null; // where the finger went down
   let last = null; // the latest moves, for the speed
   let pulled = 0;
@@ -482,7 +589,7 @@ $("drinkDialog").addEventListener("cancel", (event) => {
   dialog.addEventListener("touchstart", (event) => {
     start = event.touches.length === 1 && !closing && dialog.scrollTop <= 0 ? event.touches[0] : null;
     if (event.touches.length > 1 && pulled) springBack();
-    last = null;
+    last = start ? [{ y: start.clientY, time: event.timeStamp }] : null;
     pulled = 0;
   }, { passive: true });
 
@@ -495,9 +602,10 @@ $("drinkDialog").addEventListener("cancel", (event) => {
       if (Math.abs(down) > 6 || !event.cancelable) start = null;
       return;
     }
+    stopGrowing();
     event.preventDefault(); // the card moves, not its contents
     pulled = Math.max(down, 0.1);
-    last = [...(last || []).filter((move) => event.timeStamp - move.time < 100), { y: touch.clientY, time: event.timeStamp }];
+    last = [...last.filter((move) => event.timeStamp - move.time < 100), { y: touch.clientY, time: event.timeStamp }];
     dialog.classList.add("pulling");
     placeDrink(pulled);
   }, { passive: false });
@@ -517,7 +625,7 @@ $("drinkDialog").addEventListener("cancel", (event) => {
       const speed = time > 0 ? (event.changedTouches[0].clientY - first.y) / time : 0;
       if (pulled > CLOSE_AT || (speed > FLICK && pulled > 20)) {
         dialog.classList.remove("pulling");
-        goBack(); // → hideDrink
+        closeDrink({ speed, pulled: true });
       } else springBack();
     }
     start = null;

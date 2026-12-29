@@ -302,6 +302,7 @@ main {
   height: var(--app-height);
   overflow: hidden auto;
   overscroll-behavior: contain;
+  overflow-anchor: none; /* drinks.js does it itself (renderFavourites) */
   /* Room at the bottom so the pill menu never covers the end of a page */
   padding: calc(12px + env(safe-area-inset-top)) var(--side) calc(var(--tab-height) + var(--tab-bottom) + var(--search-height) + var(--tab-gap) + 20px);
 }
@@ -436,6 +437,54 @@ main {
   stroke-width: 1.5;
 }
 
+/* Favourites: a heart on the picture */
+.photo {
+  position: relative;
+}
+
+.photo > .heart-mark {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 60%);
+  color: var(--accent-text);
+}
+
+.favourite .heart-mark {
+  display: grid;
+}
+
+.heart-mark svg {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}
+
+.drink-row .heart-mark {
+  top: 3px;
+  right: 3px;
+  width: 22px;
+  height: 22px;
+}
+
+.drink-row .heart-mark svg {
+  width: 13px;
+  height: 13px;
+}
+
+.heart-button[aria-pressed="true"] {
+  color: var(--accent-text);
+}
+
+.heart-button[aria-pressed="true"] svg {
+  fill: currentColor;
+}
+
 .drink-card .photo {
   width: 100%;
   aspect-ratio: 4 / 5;
@@ -512,7 +561,7 @@ main {
   top: 0;
   z-index: 2;
   display: flex;
-  justify-content: flex-end;
+  justify-content: space-between;
   height: 0;
 }
 
@@ -528,9 +577,24 @@ main {
   box-shadow: 0 0 4px rgb(0 0 0 / 45%);
 }
 
+/* Grows out of the picture you tapped (drinks.js: growDrink) */
+dialog.drink-sheet.grows[open] {
+  animation: none;
+}
+
+.drink-sheet[open]::backdrop {
+  animation: shade-in 0.3s;
+}
+
+@keyframes shade-in {
+  from {
+    opacity: 0;
+  }
+}
+
 .drink-sheet::backdrop {
   opacity: var(--shade, 1);
-  transition: opacity 0.26s;
+  transition: opacity 0.15s;
 }
 
 .drink-sheet.pulling::backdrop {
