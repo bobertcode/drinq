@@ -154,7 +154,8 @@ let measureUnit = store.get("unit") === "oz" ? "oz" : "ml";
 let showParts = store.get("parts") === "true"; // a drink's ingredients: parts instead of ml / oz
 let hand = store.get("hand") === "left" ? "left" : "right"; // the side of the search button
 
-function readFavourites(value) {
+// A list of drink ids, from the settings or this device
+function readIds(value) {
   if (typeof value === "string") {
     try {
       value = JSON.parse(value);
@@ -164,7 +165,10 @@ function readFavourites(value) {
   }
   return [...new Set((Array.isArray(value) ? value : []).filter((id) => typeof id === "string"))];
 }
-let favourites = readFavourites(store.get("favourites")); // drink ids, the newest first
+let favourites = readIds(store.get("favourites")); // the newest first
+let favouriteOrder = readIds(store.get("favouriteOrder")); // your own order
+const isSort = (sort) => Object.hasOwn(SORTS, sort ?? ""); // drinks.js
+let favouriteSort = isSort(store.get("favouriteSort")) ? store.get("favouriteSort") : "newest";
 
 function renderSettings() {
   const { name, color } = ACCENTS.find((item) => item.id === accent);
@@ -177,7 +181,8 @@ function renderSettings() {
   document.querySelectorAll("#unitSwitch [data-unit]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.unit === measureUnit)));
 }
 
-// settings: { accent, unit, parts, hand, favourites } (any of them)
+// settings: { accent, unit, parts, hand, favourites, favouriteSort, favouriteOrder }
+// (any of them)
 function setPreferences(settings, { save = true } = {}) {
   const measures = `${measureUnit} ${showParts}`;
   if (isAccent(settings.accent)) accent = settings.accent;
@@ -191,9 +196,14 @@ function setPreferences(settings, { save = true } = {}) {
   renderSettings();
   // drinks.js
   if (measures !== `${measureUnit} ${showParts}`) renderDrink();
-  if ("favourites" in settings && JSON.stringify(readFavourites(settings.favourites)) !== JSON.stringify(favourites)) {
-    favourites = readFavourites(settings.favourites);
+  const shown = JSON.stringify([favourites, favouriteOrder, favouriteSort]);
+  if ("favourites" in settings) favourites = readIds(settings.favourites);
+  if ("favouriteOrder" in settings) favouriteOrder = readIds(settings.favouriteOrder);
+  if (isSort(settings.favouriteSort)) favouriteSort = settings.favouriteSort;
+  if (shown !== JSON.stringify([favourites, favouriteOrder, favouriteSort])) {
     store.set("favourites", JSON.stringify(favourites));
+    store.set("favouriteOrder", JSON.stringify(favouriteOrder));
+    store.set("favouriteSort", favouriteSort);
     renderFavourites();
   }
   if (save) saveSettings();
@@ -221,7 +231,7 @@ function saveSettings() {
     const change = changes;
     const { error } = await sb
       .from("user_settings")
-      .upsert({ user_id: user.id, settings: { accent, unit: measureUnit, parts: showParts, hand, favourites }, updated_at: new Date().toISOString() });
+      .upsert({ user_id: user.id, settings: { accent, unit: measureUnit, parts: showParts, hand, favourites, favouriteSort, favouriteOrder }, updated_at: new Date().toISOString() });
     if (!error && change === changes) store.set("unsaved", "false");
     if (error && !notSetUp(error)) console.error(error);
   }).catch((error) => console.error(error));
@@ -238,7 +248,7 @@ function checkOwner() {
   const owner = store.get("owner");
   if (owner && owner !== user.id) {
     store.set("unsaved", "false");
-    setPreferences({ favourites: [] }, { save: false });
+    setPreferences({ favourites: [], favouriteOrder: [], favouriteSort: "newest" }, { save: false });
   }
   store.set("owner", user.id);
 }

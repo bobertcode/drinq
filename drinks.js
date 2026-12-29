@@ -23,6 +23,8 @@ const GLASS = "M4 5h16l-8 8.5zM12 13.5V20M8 20h8M7 8h10";
 const HEART = "M12 20.5C6.5 16.4 3 13.1 3 9a4.8 4.8 0 0 1 9-2.3A4.8 4.8 0 0 1 21 9c0 4.1-3.5 7.4-9 11.5z";
 const CHEVRON = "M9 6l6 6-6 6";
 
+const lessMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
 // Main liquors, in the order of the overview (ids: scripts/build-drinks.mjs)
 const LIQUORS = [
   ["vodka", "Vodka"],
@@ -52,9 +54,8 @@ let openDrink = null; // the drink in the sheet
 const drinkById = (id) => drinks?.find((drink) => drink.id === id);
 const liquorById = (id) => (id === FAVOURITES.id ? FAVOURITES : LIQUORS.find((liquor) => liquor.id === id));
 const isFavourite = (drink) => favourites.includes(drink.id);
-// Favourites: the newest first
 const drinksOf = (liquorId) =>
-  liquorId === FAVOURITES.id ? favourites.map(drinkById).filter(Boolean) : drinks.filter((drink) => drink.liquor === liquorId);
+  liquorId === FAVOURITES.id ? sortedFavourites() : drinks.filter((drink) => drink.liquor === liquorId);
 
 // "Piña" is found by "pina", "Bee’s" by "bees"
 const searchable = (text) =>
@@ -215,6 +216,124 @@ const shelf = (liquor, list) =>
 
 // ---------- Favourites ----------
 
+// How they can be sorted. Your choice is remembered (app.js: favouriteSort) and
+// counts for the shelf too
+const byName = (a, b) => a.name.localeCompare(b.name, "en");
+const liquorIndex = (drink) => LIQUORS.findIndex((liquor) => liquor.id === drink.liquor);
+const SORTS = {
+  custom: { name: "My order", compare: (a, b) => favouriteOrder.indexOf(a.id) - favouriteOrder.indexOf(b.id) }, // new ones (-1) come first
+  newest: { name: "Newest first", compare: () => 0 }, // as they're kept
+  liquor: { name: "Main liquor", compare: (a, b) => liquorIndex(a) - liquorIndex(b) || byName(a, b) },
+  name: { name: "Name", compare: byName },
+  strength: { name: "Strongest first", compare: (a, b) => (b.abv || 0) - (a.abv || 0) || byName(a, b) },
+};
+
+const sortedFavourites = () => favourites.map(drinkById).filter(Boolean).sort(SORTS[favouriteSort].compare);
+
+$("favouriteSort").replaceChildren(...Object.entries(SORTS).map(([value, { name }]) => el("option", { value, textContent: name })));
+
+$("favouriteSort").addEventListener("change", (event) => {
+  const sort = event.target.value;
+  const first = sort === "custom" && !favouriteOrder.length;
+  // Your own order starts as what you see now
+  setPreferences({ favouriteSort: sort, ...(first && { favouriteOrder: sortedFavourites().map((drink) => drink.id) }) });
+  if (first) openOrder();
+});
+
+$("editOrder").addEventListener("click", () => openOrder());
+
+function openOrder() {
+  $("orderList").replaceChildren(...sortedFavourites().map(orderRow));
+  openSheet($("orderDialog"));
+  $("orderDialog").scrollTop = 0;
+}
+
+function orderRow(drink) {
+  const handle = el("button", { type: "button", className: "order-handle", ariaLabel: `Move ${drink.name}. Use the up and down arrow keys` }, icon("M5 8.5h14M5 15.5h14"));
+  const item = el(
+    "li",
+    { className: "order-row" },
+    photo(drink),
+    el(
+      "span",
+      { className: "drink-row-text" },
+      el("span", { className: "drink-card-name", textContent: drink.name }),
+      el("span", { className: "muted small", textContent: liquorById(drink.liquor).name }),
+    ),
+    handle,
+  );
+  item.dataset.id = drink.id;
+  handle.addEventListener("pointerdown", (event) => dragOrder(event, item, handle));
+  handle.addEventListener("keydown", (event) => {
+    const other = event.key === "ArrowUp" ? item.previousElementSibling : event.key === "ArrowDown" ? item.nextElementSibling : null;
+    if (!other) return;
+    event.preventDefault();
+    passOrder(item, other);
+    saveOrder();
+    item.scrollIntoView({ block: "nearest" });
+    $("orderStatus").textContent = `${drink.name}: ${[...$("orderList").children].indexOf(item) + 1} of ${$("orderList").children.length}`;
+  });
+  return item;
+}
+
+const saveOrder = () => setPreferences({ favouriteOrder: [...$("orderList").children].map((item) => item.dataset.id) });
+
+// item trades places with its neighbour. The neighbour is what moves in the
+// page: moving the dragged one would let go of the finger
+function passOrder(item, other) {
+  const up = other === item.previousElementSibling;
+  if (up) item.after(other);
+  else item.before(other);
+  if (!lessMotion.matches) {
+    other.animate([{ transform: `translateY(${up ? "-" : ""}${item.offsetHeight}px)` }, { transform: "none" }], { duration: 160, easing: "ease-out" });
+  }
+}
+
+function dragOrder(event, item, handle) {
+  if (event.button !== 0) return;
+  event.preventDefault();
+  handle.focus({ preventScroll: true });
+  handle.setPointerCapture(event.pointerId);
+  const list = $("orderList");
+  const sheet = $("orderDialog");
+  const held = event.clientY - item.getBoundingClientRect().top; // where on the row the finger is
+  let y = event.clientY;
+  let frame = null;
+  item.classList.add("dragging");
+
+  const place = () => {
+    const away = () => y - held - (list.getBoundingClientRect().top + item.offsetTop); // from its own place
+    for (let next; (next = item.nextElementSibling) && away() > next.offsetHeight / 2; ) passOrder(item, next);
+    for (let previous; (previous = item.previousElementSibling) && away() < -previous.offsetHeight / 2; ) passOrder(item, previous);
+    item.style.transform = `translateY(${away()}px)`;
+  };
+  // Near the edge of the sheet the list scrolls along
+  const follow = () => {
+    const box = sheet.getBoundingClientRect();
+    const EDGE = 70;
+    const over = y < box.top + EDGE ? y - box.top - EDGE : y > box.bottom - EDGE ? y - box.bottom + EDGE : 0;
+    if (over) sheet.scrollTop += Math.max(-12, Math.min(12, over / 5));
+    place();
+    frame = requestAnimationFrame(follow);
+  };
+  frame = requestAnimationFrame(follow);
+
+  const move = (moved) => (y = moved.clientY);
+  const drop = () => {
+    cancelAnimationFrame(frame);
+    place();
+    const from = item.style.transform;
+    item.style.transform = "";
+    item.classList.remove("dragging");
+    if (!lessMotion.matches) item.animate([{ transform: from }, { transform: "none" }], { duration: 160, easing: "ease-out" });
+    handle.removeEventListener("pointermove", move);
+    handle.removeEventListener("lostpointercapture", drop);
+    saveOrder();
+  };
+  handle.addEventListener("pointermove", move);
+  handle.addEventListener("lostpointercapture", drop); // let go, or the phone took over
+}
+
 // After every change: the shelf at the top, the hearts and the open drink's button
 function renderFavourites() {
   if (!drinks) return;
@@ -248,8 +367,19 @@ function renderLiquor(id) {
   $("liquorTitle").textContent = liquor.name;
   $("liquorCount").textContent = countText(list.length);
   $("noFavourites").hidden = list.length > 0;
+  $("sortTools").hidden = liquor !== FAVOURITES || list.length < 2;
+  $("favouriteSort").value = favouriteSort;
+  $("editOrder").hidden = favouriteSort !== "custom";
   if ($("liquorGrid").dataset.liquor === id) return; // still there from before
   $("liquorGrid").dataset.liquor = id;
+  if (liquor === FAVOURITES) {
+    // By liquor: each one under its name
+    const isFirst = (drink, index) => favouriteSort === "liquor" && list[index - 1]?.liquor !== drink.liquor;
+    $("liquorGrid").replaceChildren(
+      ...list.flatMap((drink, index) => [isFirst(drink, index) && el("h2", { className: "grid-title", textContent: liquorById(drink.liquor).name }), card(drink)]).filter(Boolean),
+    );
+    return;
+  }
   // Your favourites first, then A to Z
   $("liquorGrid").replaceChildren(...[...list.filter(isFavourite), ...list.filter((drink) => !isFavourite(drink))].map(card));
 }
@@ -439,11 +569,24 @@ function ingredientRow(item, size) {
   const alcohol = item.abv
     ? el("span", { className: "muted small ingredient-abv" }, `${Math.round(item.abv * 10) / 10}%`, el("span", { className: "sr-only", textContent: " alcohol" }))
     : null;
+  // Tapped: what is it? A Google search, in the browser
+  const link = {
+    className: "ingredient",
+    href: `https://www.google.com/search?q=${encodeURIComponent(item.name)}`,
+    target: "_blank",
+    rel: "noopener noreferrer",
+  };
   return el(
     "li",
-    { className: "ingredient" },
-    el("span", { className: "ingredient-name" }, el("span", {}, item.name, alcohol && " ", alcohol), notes ? el("span", { className: "muted small", textContent: notes }) : null),
+    {},
+    el(
+      "a",
+      link,
+      el("span", { className: "ingredient-name" }, el("span", {}, item.name, alcohol && " ", alcohol), notes ? el("span", { className: "muted small", textContent: notes }) : null),
     el("span", { className: "ingredient-amount", textContent: size && isPoured(item) ? partsText(item, size) : measure(item) }),
+      icon("M8 16L17 7M9.5 7H17v7.5"),
+      el("span", { className: "sr-only", textContent: "Search on Google" }),
+    ),
   );
 }
 
@@ -479,7 +622,6 @@ function renderDrink() {
   );
 }
 
-const lessMotion = matchMedia("(prefers-reduced-motion: reduce)");
 let closing = null; // the card's way down, while it's going
 let growing = null; // and its way up
 let growFrom = null; // the picture you tapped
@@ -526,7 +668,7 @@ function growDrink(picture, from) {
   const top = (hero.height - height) / 2;
   const corner = parseFloat(getComputedStyle(dialog).borderTopLeftRadius);
   const small = parseFloat(getComputedStyle(picture).borderTopLeftRadius);
-  const time = 650;
+  const time = 480;
 
   growing = dialog.animate(
     [

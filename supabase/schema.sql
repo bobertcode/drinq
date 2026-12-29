@@ -14,7 +14,8 @@ alter default privileges in schema drinq grant all on functions to service_role;
 alter default privileges in schema drinq grant all on sequences to service_role;
 
 -- ---------- Settings: each account's own ----------
--- { "accent": "rose", "unit": "ml", "parts": false, "hand": "right", "favourites": ["sarti-spritz"] }
+-- { "accent": "rose", "unit": "ml", "parts": false, "hand": "right", "favourites": ["sarti-spritz"],
+--   "favouriteSort": "custom", "favouriteOrder": ["sarti-spritz"] }
 
 create table if not exists drinq.user_settings (
   user_id uuid primary key default auth.uid() references auth.users (id) on delete cascade,
