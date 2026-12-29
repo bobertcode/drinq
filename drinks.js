@@ -232,7 +232,9 @@ function renderFavourites() {
   if (currentPage === `liquor/${FAVOURITES.id}`) renderLiquor(FAVOURITES.id);
 }
 
-$("drinkFavourite").addEventListener("click", () => {
+// Sits on the open drink's picture (renderDrink)
+const favouriteButton = $("drinkFavourite");
+favouriteButton.addEventListener("click", () => {
   if (!openDrink) return;
   const { id } = openDrink;
   setPreferences({ favourites: favourites.includes(id) ? favourites.filter((other) => other !== id) : [id, ...favourites] }); // app.js
@@ -454,7 +456,7 @@ function renderDrink() {
   const size = hasParts && showParts ? partSize(drink) : null;
   $("drinkContent").replaceChildren(
     ...[
-      el("div", { className: "hero" }, photo(drink, { alt: drink.name, eager: true })),
+      el("div", { className: "hero" }, photo(drink, { alt: drink.name, eager: true }), favouriteButton),
       el("h1", { className: "drink-name", id: "drinkName", textContent: drink.name }),
       el("p", { className: "muted drink-facts", textContent: facts }),
       el("div", { className: "section-row" }, el("h2", { className: "section-title", textContent: "Ingredients" }), hasParts && measureSwitch()),
@@ -491,8 +493,10 @@ function placeDrink(y) {
 
 function showDrink(drink) {
   const dialog = $("drinkDialog");
-  const from = growFrom?.isConnected && !lessMotion.matches ? growFrom.getBoundingClientRect() : null;
+  const picture = growFrom?.isConnected && !lessMotion.matches ? growFrom : null;
+  const from = picture?.getBoundingClientRect();
   growFrom = null;
+  stopGrowing();
   closing?.cancel();
   closing = null;
   openDrink = drink;
@@ -503,35 +507,51 @@ function showDrink(drink) {
   const wasOpen = dialog.open;
   if (!wasOpen) openSheet(dialog);
   dialog.scrollTop = 0;
-  if (from?.width && !wasOpen) growDrink(from);
+  if (from?.width && !wasOpen) growDrink(picture, from);
 }
 
-// The card starts as the picture you tapped: as small, in the same place, and
-// showing only its own picture. From there it grows into its frame.
-function growDrink(from) {
+// The picture you tapped lifts off the page and grows into the card's picture;
+// the rest of the card unfolds below it, and the buttons fade in at the end.
+// picture: the one you tapped, from: where it is
+function growDrink(picture, from) {
   const dialog = $("drinkDialog");
   const to = dialog.getBoundingClientRect();
-  const scale = from.width / to.width;
-  const hidden = Math.max(0, to.height - from.height / scale);
+  const hero = dialog.querySelector(".hero").getBoundingClientRect();
+  // So small that the big picture just covers the tapped one. What sticks out
+  // is cut off evenly, like in the small picture
+  const scale = Math.max(from.width / hero.width, from.height / hero.height);
+  const width = from.width / scale;
+  const height = from.height / scale;
+  const left = (hero.width - width) / 2;
+  const top = (hero.height - height) / 2;
   const corner = parseFloat(getComputedStyle(dialog).borderTopLeftRadius);
-  const animation = dialog.animate(
+  const small = parseFloat(getComputedStyle(picture).borderTopLeftRadius);
+  const time = 650;
+
+  growing = dialog.animate(
     [
       {
         transformOrigin: "0 0",
-        transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${scale})`,
-        clipPath: `inset(0 0 ${hidden}px 0 round ${18 / scale}px)`,
+        transform: `translate(${from.left - to.left - left * scale}px, ${from.top - to.top - top * scale}px) scale(${scale})`,
+        clipPath: `inset(${top}px ${to.width - left - width}px ${to.height - top - height}px ${left}px round ${small / scale}px)`,
       },
-      { transformOrigin: "0 0", transform: "translate(0, 0) scale(1)", clipPath: `inset(0 0 0 0 round ${corner}px)` },
+      { transformOrigin: "0 0", transform: "translate(0px, 0px) scale(1)", clipPath: `inset(0px 0px 0px 0px round ${corner}px)` },
     ],
-    { duration: 380, easing: "cubic-bezier(0.2, 0.85, 0.25, 1)" },
+    { duration: time, easing: "cubic-bezier(0.4, 0, 0.1, 1)" }, // starts and lands softly
   );
-  growing = animation;
-  animation.onfinish = () => (growing = null);
+  [dialog.querySelector(".drink-close"), favouriteButton].forEach((item) =>
+    item.animate([{ opacity: 0 }, { opacity: 1 }], { duration: time * 0.4, delay: time * 0.5, fill: "backwards" }),
+  );
+  // It's the same picture that moves, so it's gone from its place meanwhile
+  picture.style.visibility = "hidden";
+  growing.onfinish = growing.oncancel = () => {
+    picture.style.visibility = "";
+    growing = null;
+  };
 }
 
 function stopGrowing() {
   growing?.cancel();
-  growing = null;
 }
 
 // Snaps down, from wherever the card is. speed: your finger's, in px per ms, so
@@ -576,15 +596,19 @@ $("drinkDialog").addEventListener("cancel", (event) => {
   closeDrink();
 });
 
-// Pull the card down to close it: at the top of the card it follows your finger.
-// Far enough or a quick flick closes it, otherwise it springs back.
+// Pull the card down to close it, from the top of the card. It resists at first
+// and springs back; pulled far enough it gives way and follows your finger, and
+// closes when you let go. A quick, firm flick closes it too.
 {
   const dialog = $("drinkDialog");
-  const CLOSE_AT = 70; // px
-  const FLICK = 0.4; // px per ms
+  const CLOSE_AT = 150; // px your finger moves
+  const RESISTANCE = 0.45; // until then the card moves less than half as far
+  const FLICK = 0.9; // px per ms
+  const FLICK_AT = 60; // px
   let start = null; // where the finger went down
   let last = null; // the latest moves, for the speed
-  let pulled = 0;
+  let pulled = 0; // by your finger
+  const shown = () => (pulled < CLOSE_AT ? pulled * RESISTANCE : pulled - CLOSE_AT * (1 - RESISTANCE));
 
   dialog.addEventListener("touchstart", (event) => {
     start = event.touches.length === 1 && !closing && dialog.scrollTop <= 0 ? event.touches[0] : null;
@@ -607,13 +631,13 @@ $("drinkDialog").addEventListener("cancel", (event) => {
     pulled = Math.max(down, 0.1);
     last = [...last.filter((move) => event.timeStamp - move.time < 100), { y: touch.clientY, time: event.timeStamp }];
     dialog.classList.add("pulling");
-    placeDrink(pulled);
+    placeDrink(shown());
   }, { passive: false });
 
   function springBack() {
     dialog.classList.remove("pulling");
     if (!lessMotion.matches) {
-      dialog.animate([{ transform: `translateY(${pulled}px)` }, { transform: "none" }], { duration: 300, easing: "cubic-bezier(0.2, 0.9, 0.3, 1)" });
+      dialog.animate([{ transform: `translateY(${shown()}px)` }, { transform: "none" }], { duration: 300, easing: "cubic-bezier(0.2, 0.9, 0.3, 1)" });
     }
     placeDrink(0);
   }
@@ -623,7 +647,7 @@ $("drinkDialog").addEventListener("cancel", (event) => {
       const first = last[0];
       const time = event.timeStamp - first.time;
       const speed = time > 0 ? (event.changedTouches[0].clientY - first.y) / time : 0;
-      if (pulled > CLOSE_AT || (speed > FLICK && pulled > 20)) {
+      if (pulled > CLOSE_AT || (speed > FLICK && pulled > FLICK_AT)) {
         dialog.classList.remove("pulling");
         closeDrink({ speed, pulled: true });
       } else springBack();

@@ -1,5 +1,14 @@
 [
   {
+    "version": "v0.00.005",
+    "date": "2026-12-29",
+    "changes": [
+      "The picture you tap now visibly grows into the drink's card, slower and smoother",
+      "The heart is at the bottom right of the picture",
+      "Pulling a card down has more resistance, so it doesn't close by accident"
+    ]
+  },
+  {
     "version": "v0.00.004",
     "date": "2026-12-29",
     "changes": [
