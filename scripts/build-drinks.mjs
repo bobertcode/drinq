@@ -87,6 +87,36 @@ const WELL_KNOWN = [
   "hugo-spritz", "limoncello-spritz", "negroni-sbagliato", "amaretto-sour", "b-52", "pimms-cup", "sangria", "absinthe-frappe", "shirley-temple", "mango-mule",
 ];
 
+// ---------- How strong it is ----------
+// The recipes have it (alcohol by volume, with the melted ice counted in). It's
+// worked out the same way here where it's missing or can't be right: some
+// liquors are listed without their strength.
+
+const STRENGTHS = {
+  rum: 40, "gentian-liqueur": 18, "sparkling-wine": 11.5, fino: 15, "creme-de-banane": 20, "chamomile-liqueur": 25,
+  "bacon-fat-infused-bourbon": 40, "fig-infused-mezcal": 40, bitters: 44, "bouquet-bitters": 44,
+};
+const RECALCULATE = ["sangria"]; // listed as 21%, from a bottle of 12% wine
+const POURED = { ml: 1, oz: 30, part: 30, shot: 30, bottle: 750, tablespoon: 15, tsp: 5, teaspoon: 5, barspoon: 5, dash: 0.8, dashes: 0.8, drop: 0.05, drops: 0.05 };
+const dilution = Object.fromEntries(readJson(path.join(source, "data/base_methods.json")).map((item) => [item.name, item.dilution_percentage]));
+
+// list: [{ ml, strength }]
+function strength(list, method) {
+  const total = list.reduce((sum, item) => sum + item.ml, 0);
+  const alcohol = list.reduce((sum, item) => sum + (item.ml * item.strength) / 100, 0);
+  return total ? (alcohol / (total * (1 + (dilution[method] || 0) / 100))) * 100 : 0;
+}
+
+function abv(item) {
+  const list = item.ingredients.map((part) => ({
+    ml: part._id === "crushed-ice" ? 0 : /^top/.test(part.units) ? 60 : (part.amount || 0) * (POURED[part.units] || 0),
+    strength: STRENGTHS[part._id] ?? ingredients.get(part._id).strength ?? 0,
+  }));
+  const unsure = !item.abv || RECALCULATE.includes(item.id) || item.ingredients.some((part) => STRENGTHS[part._id]);
+  const value = unsure ? strength(list, item.method) : item.abv;
+  return value >= 1 ? Math.round(value) : Math.round(value * 10) / 10;
+}
+
 // ---------- Texts ----------
 
 const clean = (text) =>
@@ -147,7 +177,7 @@ const drinks = readAll("cocktails").map((item) => {
     garnish: clean(item.garnish),
     glass: item.glass || "",
     method: item.method || "",
-    abv: item.abv ? Math.round(item.abv) : undefined,
+    abv: abv(item),
     tags: item.tags || [],
     ingredients: [...item.ingredients].sort((a, b) => a.sort - b.sort).map(ingredient),
     image: `${item.id}/${file}`,

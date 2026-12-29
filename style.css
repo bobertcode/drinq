@@ -6,6 +6,7 @@
   color-scheme: dark;
   --tab-height: 66px; /* the floating pill menu */
   --tab-gap: 12px;
+  --search-height: 56px; /* the search button above it */
   --tab-bottom: calc(var(--tab-gap) + env(safe-area-inset-bottom)); /* from the screen edge, same as traq and jim */
   /* The real screen height. On the iPhone home screen app.js sets it in px, as
      iOS reports a page that is too short there (by the status bar) */
@@ -19,10 +20,10 @@
   --text: #fff;
   --muted: #aeaeb2; /* second line of text */
   --faint: #8e8e93; /* arrows, never text */
-  --on-accent: #1a0a0e;
+  --on-accent: #000; /* set by app.js: black or white */
   --red: #ff6961;
   --glass: rgb(44 44 46 / 68%);
-  --accent-text: color-mix(in srgb, var(--accent) 65%, white);
+  --accent-text: color-mix(in srgb, var(--accent) 55%, white);
   --side: max(16px, calc(50% - 344px)); /* content is 688px wide at most */
 }
 
@@ -176,6 +177,7 @@ svg {
 
 /* Glass: only for what floats over the content */
 .glass-button,
+.search-box,
 .tab-bar {
   border: 1px solid rgb(255 255 255 / 14%);
   background: var(--glass);
@@ -296,7 +298,7 @@ main {
   overflow: hidden auto;
   overscroll-behavior: contain;
   /* Room at the bottom so the pill menu never covers the end of a page */
-  padding: calc(12px + env(safe-area-inset-top)) var(--side) calc(var(--tab-height) + var(--tab-bottom) + 32px);
+  padding: calc(12px + env(safe-area-inset-top)) var(--side) calc(var(--tab-height) + var(--tab-bottom) + var(--search-height) + var(--tab-gap) + 20px);
 }
 
 .view-title {
@@ -332,36 +334,6 @@ main {
 }
 
 /* ---------- Drinks ---------- */
-
-/* Stays at the top while you scroll; the page goes under it */
-.search-bar {
-  position: sticky;
-  top: calc(-12px - env(safe-area-inset-top)); /* undo main's padding, which sticky adds */
-  z-index: 5;
-  margin: calc(-1 * env(safe-area-inset-top)) -16px 0;
-  padding: calc(8px + env(safe-area-inset-top)) 16px 8px;
-  background: linear-gradient(var(--bg) 80%, transparent);
-}
-
-.search-field {
-  position: relative;
-  display: block;
-}
-
-.search-field svg {
-  position: absolute;
-  top: 50%;
-  left: 14px;
-  color: var(--muted);
-  transform: translateY(-50%);
-  pointer-events: none;
-}
-
-.search-field input {
-  padding-left: 42px;
-  border-radius: 24px;
-  background: var(--surface);
-}
 
 /* Rows that scroll sideways, up to the edge of the screen */
 .chips,
@@ -539,6 +511,27 @@ main {
   height: 0;
 }
 
+/* You can pull the card down */
+.grabber {
+  position: absolute;
+  top: 8px;
+  left: calc(50% - 18px);
+  width: 36px;
+  height: 5px;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 75%);
+  box-shadow: 0 0 4px rgb(0 0 0 / 45%);
+}
+
+.drink-sheet::backdrop {
+  opacity: var(--shade, 1);
+  transition: opacity 0.26s;
+}
+
+.drink-sheet.pulling::backdrop {
+  transition: none; /* follows the finger */
+}
+
 .drink-close .glass-button {
   position: relative;
   top: 14px;
@@ -555,6 +548,18 @@ main {
 .drink-name {
   margin: 18px 0 4px;
   font-size: 34px;
+}
+
+.section-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 24px 0 10px;
+}
+
+.section-row .section-title {
+  margin: 0;
 }
 
 .drink-facts {
@@ -678,6 +683,101 @@ main {
 .tab svg {
   width: 22px;
   height: 22px;
+}
+
+/* ---------- Search: a glass button that grows into a field ---------- */
+
+.search-dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--screen-end) + var(--tab-bottom) + var(--tab-height) + var(--tab-gap));
+  z-index: 10;
+  display: flex;
+  justify-content: flex-end;
+  width: min(688px, 100% - 32px);
+  margin: 0 auto;
+  pointer-events: none; /* beside the button you tap what's underneath */
+  transition: bottom 0.25s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+.search-dock.left {
+  justify-content: flex-start;
+}
+
+/* --keyboard: how much of the screen it covers (drinks.js) */
+.search-dock.typing {
+  bottom: calc(var(--screen-end) + var(--keyboard) + 10px);
+}
+
+.search-box {
+  display: flex;
+  width: var(--search-height);
+  height: var(--search-height);
+  overflow: hidden;
+  border-radius: calc(var(--search-height) / 2);
+  pointer-events: auto;
+  transition: width 0.35s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+.search-box.open {
+  width: 100%;
+  background: rgb(44 44 46 / 88%); /* you read and type here */
+}
+
+.search-box:focus-within {
+  border-color: var(--accent);
+}
+
+.search-icon,
+.search-clear {
+  display: grid;
+  place-items: center;
+  width: calc(var(--search-height) - 2px);
+  height: 100%;
+  flex: none;
+  border-radius: 50%;
+}
+
+.search-icon svg {
+  width: 24px;
+  height: 24px;
+}
+
+.search-box.open .search-icon {
+  width: 48px;
+  color: var(--muted);
+}
+
+:is(.search-icon, .search-clear):focus-visible {
+  outline-offset: -5px;
+}
+
+.search-box input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.search-box input::-webkit-search-cancel-button {
+  display: none; /* there's our own X, on every phone */
+}
+
+.search-box:not(.open) :is(input, .search-clear) {
+  visibility: hidden;
+}
+
+.search-clear svg {
+  box-sizing: content-box;
+  width: 16px;
+  height: 16px;
+  padding: 5px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 16%);
+  stroke-width: 2.5;
 }
 
 /* ---------- Sheets (dialogs) ---------- */
@@ -846,7 +946,8 @@ dialog::backdrop {
 }
 
 .segmented button {
-  min-width: 56px;
+  min-width: 60px;
+  padding: 0 12px;
   min-height: 44px;
   border-radius: 22px;
   color: var(--muted);
@@ -856,6 +957,16 @@ dialog::backdrop {
 .segmented button[aria-pressed="true"] {
   background: var(--accent);
   color: var(--on-accent);
+}
+
+.swatches-title {
+  margin: 16px 0 10px;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+section:first-child > .swatches-title {
+  margin-top: 0;
 }
 
 .swatches {
@@ -1026,6 +1137,7 @@ dialog::backdrop {
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .glass-button,
+  .search-box,
   .tab-bar {
     background: var(--raised);
     -webkit-backdrop-filter: none;

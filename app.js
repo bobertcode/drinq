@@ -105,42 +105,74 @@ const displayName = () => username || user?.email?.split("@")[0] || "there";
 // Kept on this device and in the account (drinq.user_settings), so they follow
 // you to other devices.
 
-// The same colours as jim's
-const ACCENTS = [
-  ["sky", "Sky", "#38bdf8"],
-  ["blue", "Blue", "#60a5fa"],
-  ["indigo", "Indigo", "#818cf8"],
-  ["violet", "Violet", "#a78bfa"],
-  ["purple", "Purple", "#c084fc"],
-  ["pink", "Pink", "#f472b6"],
-  ["rose", "Rose", "#fb7185"],
-  ["red", "Red", "#f87171"],
-  ["orange", "Orange", "#fb923c"],
-  ["amber", "Amber", "#fbbf24"],
-  ["yellow", "Yellow", "#facc15"],
-  ["lime", "Lime", "#a3e635"],
-  ["green", "Green", "#4ade80"],
-  ["emerald", "Emerald", "#34d399"],
-  ["teal", "Teal", "#2dd4bf"],
-  ["cyan", "Cyan", "#22d3ee"],
-].map(([id, name, color]) => ({ id, name, color }));
+// Any colour works: the text on it is black or white, whichever reads better
+// (renderSettings). The first 16 are jim's, with the same ids.
+const ACCENT_GROUPS = [
+  {
+    name: "Behind the bar",
+    colours: [
+      ["sarti", "Sarti", "#ff6f91"], ["aperol", "Aperol", "#ff6a13"], ["campari", "Campari", "#e4002b"], ["negroni", "Negroni", "#d9481c"],
+      ["grenadine", "Grenadine", "#e11d48"], ["cosmo", "Cosmo", "#f0608f"], ["raspberry", "Raspberry", "#d81b60"], ["sloe", "Sloe gin", "#b0306a"],
+      ["cassis", "Cassis", "#a83279"], ["violette", "Violette", "#9d7be0"], ["butterfly", "Pea flower", "#5b6ee1"], ["curacao", "Curaçao", "#0a9bf5"],
+      ["lagoon", "Blue lagoon", "#00b8d9"], ["mint", "Mint", "#5ee0b0"], ["menthe", "Menthe", "#12b886"], ["midori", "Midori", "#66d62e"],
+      ["chartreuse", "Chartreuse", "#c3e82e"], ["olive", "Olive", "#a3a847"], ["limoncello", "Limoncello", "#ffe645"], ["champagne", "Champagne", "#f3dfa2"],
+      ["honey", "Honey", "#f0a91b"], ["mango", "Mango", "#ffb02e"], ["peach", "Bellini", "#ffb48f"], ["whiskey", "Whiskey", "#c9782b"],
+      ["cognac", "Cognac", "#b8623a"], ["coffee", "Coffee", "#a1785c"], ["cream", "Piña colada", "#f7ecd0"], ["ice", "Ice", "#cfe8f5"],
+    ],
+  },
+  {
+    name: "Classic",
+    colours: [
+      ["sky", "Sky", "#38bdf8"], ["blue", "Blue", "#60a5fa"], ["indigo", "Indigo", "#818cf8"], ["violet", "Violet", "#a78bfa"],
+      ["purple", "Purple", "#c084fc"], ["pink", "Pink", "#f472b6"], ["rose", "Rose", "#fb7185"], ["red", "Red", "#f87171"],
+      ["orange", "Orange", "#fb923c"], ["amber", "Amber", "#fbbf24"], ["yellow", "Yellow", "#facc15"], ["lime", "Lime", "#a3e635"],
+      ["green", "Green", "#4ade80"], ["emerald", "Emerald", "#34d399"], ["teal", "Teal", "#2dd4bf"], ["cyan", "Cyan", "#22d3ee"],
+      ["fuchsia", "Fuchsia", "#e879f9"], ["magenta", "Magenta", "#e6399b"], ["coral", "Coral", "#ff7f6b"], ["salmon", "Salmon", "#ffa69e"],
+      ["lavender", "Lavender", "#c9b8ff"], ["royal", "Royal", "#4f74f9"], ["ocean", "Ocean", "#1f8fd6"], ["forest", "Forest", "#2fa35a"],
+      ["sand", "Sand", "#dcc09a"], ["silver", "Silver", "#b8bec9"], ["steel", "Steel", "#8496b0"], ["white", "White", "#f5f5f7"],
+    ],
+  },
+].map((group) => ({ ...group, colours: group.colours.map(([id, name, color]) => ({ id, name, color })) }));
+const ACCENTS = ACCENT_GROUPS.flatMap((group) => group.colours);
+
+const DARK_TEXT = "#000000";
+
+// How well a colour stands out from another: 1 to 21 (WCAG)
+function contrast(a, b) {
+  const light = (hex) => {
+    const [r, g, b] = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const [low, high] = [light(a), light(b)].sort((x, y) => x - y);
+  return (high + 0.05) / (low + 0.05);
+}
+const textOn = (color) => (contrast(color, DARK_TEXT) >= contrast(color, "#ffffff") ? DARK_TEXT : "#ffffff");
 
 const isAccent = (id) => ACCENTS.some((item) => item.id === id);
 let accent = isAccent(store.get("accent")) ? store.get("accent") : "rose";
 let measureUnit = store.get("unit") === "oz" ? "oz" : "ml";
+let showParts = store.get("parts") === "true"; // a drink's ingredients: parts instead of ml / oz
+let hand = store.get("hand") === "left" ? "left" : "right"; // the side of the search button
 
 function renderSettings() {
   const { name, color } = ACCENTS.find((item) => item.id === accent);
   document.documentElement.style.setProperty("--accent", color);
+  document.documentElement.style.setProperty("--on-accent", textOn(color));
   $("accentName").textContent = name;
+  $("searchDock").classList.toggle("left", hand === "left");
+  document.querySelectorAll("#handSwitch [data-hand]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.hand === hand)));
   document.querySelectorAll("#swatches .swatch").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.accent === accent)));
   document.querySelectorAll("#unitSwitch [data-unit]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.unit === measureUnit)));
 }
 
-// settings: { accent, unit } (either or both)
+// settings: { accent, unit, parts, hand } (any of them)
 function setPreferences(settings, { save = true } = {}) {
   if (isAccent(settings.accent)) accent = settings.accent;
   if (settings.unit === "ml" || settings.unit === "oz") measureUnit = settings.unit;
+  if (typeof settings.parts === "boolean") showParts = settings.parts;
+  if (settings.hand === "left" || settings.hand === "right") hand = settings.hand;
+  store.set("parts", String(showParts));
+  store.set("hand", hand);
   store.set("accent", accent);
   store.set("unit", measureUnit);
   renderSettings();
@@ -161,37 +193,51 @@ async function saveSettings() {
   if (!user || !sb) return;
   const { error } = await sb
     .from("user_settings")
-    .upsert({ user_id: user.id, settings: { accent, unit: measureUnit }, updated_at: new Date().toISOString() });
+    .upsert({ user_id: user.id, settings: { accent, unit: measureUnit, parts: showParts, hand }, updated_at: new Date().toISOString() });
   if (error && !notSetUp(error)) console.error(error);
 }
 
 $("swatches").replaceChildren(
-  ...ACCENTS.map((item) => {
-    const button = el(
-      "button",
-      { type: "button", className: "swatch" },
-      el("span", { className: "swatch-dot", ariaHidden: "true" }),
-      el("span", { className: "swatch-name", textContent: item.name }),
-    );
-    button.dataset.accent = item.id;
-    button.style.setProperty("--swatch", item.color);
-    button.addEventListener("click", () => {
-      setPreferences({ accent: item.id });
-      // Let the ring show on the new colour, then close
-      setTimeout(() => $("colourDialog").close(), 260);
-    });
-    return button;
+  ...ACCENT_GROUPS.map((group) => {
+    const grid = el("div", { className: "swatches" }, ...group.colours.map(swatch));
+    grid.setAttribute("role", "group");
+    grid.setAttribute("aria-label", group.name);
+    return el("section", {}, el("h3", { className: "swatches-title", textContent: group.name }), grid);
   }),
 );
 
+function swatch(item) {
+  const button = el(
+    "button",
+    { type: "button", className: "swatch" },
+    el("span", { className: "swatch-dot", ariaHidden: "true" }),
+    el("span", { className: "swatch-name", textContent: item.name }),
+  );
+  button.dataset.accent = item.id;
+  button.style.setProperty("--swatch", item.color);
+  button.addEventListener("click", () => {
+    setPreferences({ accent: item.id });
+    // Let the ring show on the new colour, then close
+    setTimeout(() => $("colourDialog").close(), 260);
+  });
+  return button;
+}
+
 $("openColours").addEventListener("click", () => {
   $("colourDialog").showModal();
-  $("swatches").querySelector('[aria-pressed="true"]')?.focus();
+  const chosen = $("swatches").querySelector('[aria-pressed="true"]');
+  chosen?.focus({ preventScroll: true });
+  chosen?.scrollIntoView({ block: "center" });
 });
 
 $("unitSwitch").addEventListener("click", (event) => {
   const button = event.target.closest("[data-unit]");
   if (button) setPreferences({ unit: button.dataset.unit });
+});
+
+$("handSwitch").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-hand]");
+  if (button) setPreferences({ hand: button.dataset.hand });
 });
 
 renderSettings();
@@ -208,6 +254,7 @@ function render() {
   $("authGate").hidden = !locked;
   $("app").hidden = locked;
   $("tabBar").hidden = locked;
+  if (locked) $("searchDock").hidden = true;
   if (locked) document.querySelectorAll("dialog[open]").forEach((dialog) => dialog.close());
 
   const ready = locked && authChecked && Boolean(sb);
@@ -327,12 +374,20 @@ function goBack() {
   }
 }
 
+// Which part of main you see: the page, or what you searched for instead of it
+function showView() {
+  const name = $("searchView").hidden ? currentPage?.split("/")[0] : "search";
+  [...PAGES, "search"].forEach((item) => ($(`${item}View`).hidden = item !== name));
+  $("searchDock").hidden = currentPage === "profile";
+}
+
 function showPage(page, back) {
   if (page === currentPage) return;
+  closeSearch(); // drinks.js
   if (currentPage) scrollPositions[currentPage] = $("app").scrollTop;
   currentPage = page;
   const [name, id] = page.split("/");
-  PAGES.forEach((item) => ($(`${item}View`).hidden = item !== name));
+  showView();
   if (name === "liquor") renderLiquor(id); // drinks.js
   if (name === "profile") renderProfile();
 
@@ -376,6 +431,7 @@ $("tabBar").addEventListener("click", (event) => {
   const tab = event.target.closest(".tab");
   if (!tab) return;
   const target = tab.dataset.view;
+  closeSearch();
   if (target === currentPage) {
     $("app").scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     return;

@@ -1,5 +1,18 @@
 [
   {
+    "version": "v0.00.001",
+    "date": "2026-12-29",
+    "changes": [
+      "Pull a drink's card down to close it. It now snaps down, with the close button too",
+      "Search is a button above the menu, in reach of your thumb, and grows into the whole field",
+      "An X in the search clears what you typed",
+      "New setting: left or right hand, for the side of the search button",
+      "Switch a drink's ingredients between ml (or oz) and parts",
+      "56 accent colours instead of 16, from Aperol to Chartreuse",
+      "Every drink now shows how strong it is, Sarti Spritz included"
+    ]
+  },
+  {
     "version": "v0.00.000",
     "date": "2026-12-29",
     "changes": [

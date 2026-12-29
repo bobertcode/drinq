@@ -13,6 +13,7 @@
     "garnish": "A slice of lime",
     "glass": "Wine",
     "method": "Build",
+    "abv": 9,
     "tags": ["Spritz", "Fruity", "Summer"],
     "ingredients": [
       { "name": "Prosecco", "amount": 90, "unit": "ml" },

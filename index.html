@@ -18,7 +18,7 @@
     <link rel="preconnect" href="https://cdn.jsdelivr.net" />
 
     <!-- ?v= makes phones fetch new versions. release.cmd updates it automatically -->
-    <link rel="stylesheet" type="text/css" href="style.css?v=0.00.000" />
+    <link rel="stylesheet" type="text/css" href="style.css?v=0.00.001" />
   </head>
 
   <body class="locked">
@@ -73,19 +73,19 @@
       <!-- ---------- Drinks: a shelf per liquor, or what you search for (drinks.js) ---------- -->
       <section id="drinksView" class="view">
         <h1 class="view-title">Drinks</h1>
-        <div class="search-bar">
-          <label class="search-field">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
-            <input id="drinkSearch" type="search" placeholder="Drinks and ingredients" aria-label="Search drinks and ingredients" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" />
-          </label>
-        </div>
         <p id="drinksStatus" class="muted" role="status">Loading…</p>
         <button id="drinksRetry" class="secondary-button" type="button" hidden>Try again</button>
         <div id="overview">
           <nav id="liquorChips" class="chips" aria-label="Liquors"></nav>
           <div id="shelves"></div>
         </div>
-        <div id="searchResults" class="rows" hidden></div>
+      </section>
+
+      <!-- ---------- What you search for: instead of the page while there's text ---------- -->
+      <section id="searchView" class="view" hidden>
+        <h1 class="view-title">Search</h1>
+        <p id="searchStatus" class="muted" role="status"></p>
+        <div id="searchResults" class="rows"></div>
       </section>
 
       <!-- ---------- One liquor: all its drinks, A to Z ---------- -->
@@ -135,6 +135,16 @@
               <button type="button" data-unit="oz">oz</button>
             </div>
           </div>
+          <div class="setting">
+            <div>
+              <div>Your hand</div>
+              <div class="muted small">The side of the search button</div>
+            </div>
+            <div class="segmented" role="group" aria-label="Your hand" id="handSwitch">
+              <button type="button" data-hand="left">Left</button>
+              <button type="button" data-hand="right">Right</button>
+            </div>
+          </div>
         </div>
 
         <h2 class="section-title">About</h2>
@@ -180,6 +190,20 @@
       </section>
     </main>
 
+    <!-- Search: a round button above the menu, on your hand's side; tapped, it
+         grows into the whole field (drinks.js) -->
+    <div class="search-dock" id="searchDock" role="search" hidden>
+      <div class="search-box" id="searchBox">
+        <button id="searchOpen" class="search-icon" type="button" aria-label="Search" aria-expanded="false" aria-controls="drinkSearch">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
+        </button>
+        <input id="drinkSearch" type="search" placeholder="Drinks and ingredients" aria-label="Search drinks and ingredients" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" />
+        <button id="searchClear" class="search-clear" type="button" aria-label="Close search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
+        </button>
+      </div>
+    </div>
+
     <!-- Pill menu: liquid glass, like traq's and jim's -->
     <nav class="tab-bar" id="tabBar" aria-label="Main" hidden>
       <button class="tab active" type="button" data-view="drinks" aria-current="page">
@@ -195,6 +219,7 @@
     <!-- One drink: picture, ingredients, how to make it (drinks.js) -->
     <dialog id="drinkDialog" class="sheet drink-sheet" aria-labelledby="drinkName">
       <div class="drink-close">
+        <span class="grabber" aria-hidden="true"></span>
         <button id="drinkClose" class="glass-button" type="button" aria-label="Close">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
         </button>
@@ -211,7 +236,7 @@
         </button>
       </div>
       <p class="muted small sheet-hint">Buttons and the menu take this colour.</p>
-      <div class="swatches" id="swatches" role="group" aria-labelledby="colourTitle"></div>
+      <div id="swatches"></div>
     </dialog>
 
     <!-- Every version and what changed (data/changelog.json) -->
@@ -257,7 +282,7 @@
     <div id="toast" class="toast" role="status" popover="manual"></div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
-    <script src="drinks.js?v=0.00.000" defer></script>
-    <script src="app.js?v=0.00.000" defer></script>
+    <script src="drinks.js?v=0.00.001" defer></script>
+    <script src="app.js?v=0.00.001" defer></script>
   </body>
 </html>

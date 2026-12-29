@@ -76,6 +76,10 @@ async function fetchDrinks() {
     imageBase = data.images;
     drinks = data.drinks.map((drink) => ({
       ...drink,
+      // Written all in parts: 1 part = 30 ml, so ml, oz and parts all work
+      ingredients: drink.ingredients.some((item) => item.unit === "ml" || item.unit === "oz")
+        ? drink.ingredients
+        : drink.ingredients.map((item) => (item.unit === "part" ? { ...item, amount: item.amount * 30, max: item.max && item.max * 30, unit: "ml" } : item)),
       searchName: searchable(drink.name),
       searchAll: searchable([...drink.ingredients.map((item) => item.name), ...drink.tags].join(" | ")),
     }));
@@ -196,18 +200,23 @@ function findDrinks(text) {
     .map((item) => item.drink);
 }
 
+const searchText = () => $("drinkSearch").value.trim();
+let scrollBeforeSearch = 0;
+
 function renderSearch() {
-  if (!drinks) return;
-  const text = $("drinkSearch").value.trim();
-  $("overview").hidden = Boolean(text);
-  $("searchResults").hidden = !text;
-  $("drinksStatus").hidden = !text;
-  if (!text) {
-    $("searchResults").replaceChildren();
-    return;
+  const text = searchText();
+  $("searchClear").setAttribute("aria-label", $("drinkSearch").value ? "Clear search" : "Close search");
+  const showing = Boolean(text) && Boolean(drinks);
+  if (showing === $("searchView").hidden) {
+    // Starting or ending a search: the page underneath stays where it was
+    if (showing) scrollBeforeSearch = $("app").scrollTop;
+    $("searchView").hidden = !showing;
+    showView(); // app.js
+    $("app").scrollTop = showing ? 0 : scrollBeforeSearch;
   }
+  if (!showing) return;
   const found = findDrinks(text);
-  $("drinksStatus").textContent = !found.length
+  $("searchStatus").textContent = !found.length
     ? `No drinks with “${text}”. Try another name or an ingredient.`
     : found.length > MAX_RESULTS
       ? `${countText(found.length)}, showing the first ${MAX_RESULTS}`
@@ -215,17 +224,67 @@ function renderSearch() {
   $("searchResults").replaceChildren(...found.slice(0, MAX_RESULTS).map(row));
 }
 
+function openSearch() {
+  $("searchBox").classList.add("open");
+  $("searchOpen").setAttribute("aria-expanded", "true");
+  $("drinkSearch").focus(); // right away: iPhones only show the keyboard during the tap
+}
+
+// Empties the search and makes it a button again
+function closeSearch() {
+  $("drinkSearch").value = "";
+  $("drinkSearch").blur();
+  $("searchBox").classList.remove("open");
+  $("searchOpen").setAttribute("aria-expanded", "false");
+  renderSearch();
+}
+
+$("searchOpen").addEventListener("click", openSearch);
+// The X: deletes what you typed and you can type on; when it's empty, closes
+$("searchClear").addEventListener("pointerdown", (event) => event.preventDefault()); // keeps the keyboard open
+$("searchClear").addEventListener("click", () => {
+  if (!$("drinkSearch").value) {
+    closeSearch();
+    $("searchOpen").focus();
+    return;
+  }
+  $("drinkSearch").value = "";
+  renderSearch();
+  $("drinkSearch").focus();
+});
 $("drinkSearch").addEventListener("input", () => {
   renderSearch();
-  $("app").scrollTop = 0;
+  if (searchText()) $("app").scrollTop = 0;
 });
 $("drinkSearch").addEventListener("keydown", (event) => {
   if (event.key === "Enter") event.target.blur(); // puts the phone's keyboard away
+  if (event.key === "Escape") closeSearch();
 });
+$("drinkSearch").addEventListener("blur", () => {
+  if (!$("drinkSearch").value) closeSearch();
+});
+
+// The keyboard covers the bottom of the screen: lift the search above it.
+// The page itself doesn't get smaller, only the visible part (visualViewport).
+if (window.visualViewport) {
+  const view = window.visualViewport;
+  let full = { width: view.width, height: view.height }; // without a keyboard
+  const lift = () => {
+    if (view.width !== full.width || view.height > full.height) full = { width: view.width, height: view.height };
+    const covered = full.height - view.height - view.offsetTop;
+    const typing = document.activeElement === $("drinkSearch") && covered > 80;
+    $("searchDock").classList.toggle("typing", typing);
+    $("searchDock").style.setProperty("--keyboard", typing ? `${Math.round(covered)}px` : "0px");
+  };
+  view.addEventListener("resize", lift);
+  view.addEventListener("scroll", lift);
+  $("drinkSearch").addEventListener("blur", lift);
+}
 
 // ---------- Measures ----------
 // The recipes mix ml and oz; you see the one you chose (Profile → Measures).
-// Bartender's rounding: 1 oz = 30 ml.
+// Bartender's rounding: 1 oz = 30 ml. Or in parts (the switch above the
+// ingredients): 90, 60 and 30 ml are 3, 2 and 1 parts, for any size of glass.
 
 const FRACTIONS = [[0, ""], [0.25, "¼"], [0.33, "⅓"], [0.5, "½"], [0.67, "⅔"], [0.75, "¾"], [1, ""]];
 
@@ -239,6 +298,29 @@ function fraction(value) {
 
 const NO_PLURAL = ["ml", "oz", "g", "tsp", "tbsp", "top", "float", "hand-whipped", "inch", "peel", "rinse", ""];
 const PLURALS = { dash: "dashes", leaf: "leaves", inch: "inches", splash: "splashes", pinch: "pinches" };
+
+const isPoured = (item) => (item.unit === "ml" || item.unit === "oz") && item.amount > 0;
+const inMl = (item) => item.amount * (item.unit === "oz" ? 30 : 1);
+
+// How many ml one part is: the smallest pour that keeps the numbers simple
+// (whole, halves, thirds or quarters). Splashes under 10 ml don't set it.
+function partSize(drink) {
+  const pours = [...new Set(drink.ingredients.filter(isPoured).map(inMl))].sort((a, b) => a - b);
+  const sizes = pours.filter((ml) => ml >= 10);
+  if (!sizes.length) return pours[0];
+  const isSimple = (value) => FRACTIONS.some(([part]) => Math.abs(value - Math.floor(value) - part) < 0.02);
+  return sizes.flatMap((ml) => [ml, ml / 2]).find((size) => pours.every((ml) => isSimple(ml / size) && ml / size <= 12)) || sizes[0];
+}
+
+function partsText(item, size) {
+  const number = (ml) => {
+    const value = ml / size;
+    const simple = FRACTIONS.some(([part]) => Math.abs(value - Math.floor(value) - part) < 0.02);
+    return simple ? fraction(value) : String(Math.round(value * 10) / 10 || Math.round(value * 100) / 100);
+  };
+  const last = item.max ? inMl({ ...item, amount: item.max }) : inMl(item);
+  return `${number(inMl(item))}${item.max ? `–${number(last)}` : ""} ${last / size > 1.01 ? "parts" : "part"}`;
+}
 
 function measure({ amount, max, unit }) {
   if (unit === "top") return "Top up";
@@ -256,27 +338,51 @@ function measure({ amount, max, unit }) {
 
 const GLASS_NAMES = { Lowball: "Tumbler", Cocktail: "Cocktail glass", Coupe: "Coupe glass", Wine: "Wine glass", Highball: "Highball glass", Champagne: "Champagne glass", Shot: "Shot glass" };
 
-function ingredientRow(item) {
+function strengthText(abv) {
+  if (abv == null) return null;
+  return abv === 0 ? "alcohol-free" : abv < 1 ? "under 1% alcohol" : `about ${abv}% alcohol`;
+}
+
+// ml | Parts (or oz | Parts)
+function measureSwitch() {
+  const option = (text, parts) => {
+    const button = el("button", { type: "button", textContent: text, onclick: () => {
+      setPreferences({ parts }); // app.js; draws the ingredients again
+      $("drinkContent").querySelector('.segmented [aria-pressed="true"]')?.focus({ preventScroll: true });
+    } });
+    button.setAttribute("aria-pressed", String(showParts === parts));
+    return button;
+  };
+  const group = el("div", { className: "segmented" }, option(measureUnit, false), option("Parts", true));
+  group.setAttribute("role", "group");
+  group.setAttribute("aria-label", "Measures");
+  return group;
+}
+
+function ingredientRow(item, size) {
   const notes = [item.note, item.or && `or ${item.or.join(", ")}`].filter(Boolean).join(" · ");
   return el(
     "li",
     { className: "ingredient" },
     el("span", { className: "ingredient-name" }, item.name, notes ? el("span", { className: "muted small", textContent: notes }) : null),
-    el("span", { className: "ingredient-amount", textContent: measure(item) }),
+    el("span", { className: "ingredient-amount", textContent: size && isPoured(item) ? partsText(item, size) : measure(item) }),
   );
 }
 
 function renderDrink() {
   const drink = openDrink;
   if (!drink) return;
-  const facts = [liquorById(drink.liquor).name, GLASS_NAMES[drink.glass] || drink.glass, drink.abv && `${drink.abv}% alcohol`].filter(Boolean).join(" · ");
+  const facts = [liquorById(drink.liquor).name, GLASS_NAMES[drink.glass] || drink.glass, strengthText(drink.abv)].filter(Boolean).join(" · ");
+  // Parts only say something when there's more than one thing to pour
+  const hasParts = drink.ingredients.filter(isPoured).length > 1;
+  const size = hasParts && showParts ? partSize(drink) : null;
   $("drinkContent").replaceChildren(
     ...[
       el("div", { className: "hero" }, photo(drink, { alt: drink.name, eager: true })),
       el("h1", { className: "drink-name", id: "drinkName", textContent: drink.name }),
       el("p", { className: "muted drink-facts", textContent: facts }),
-      el("h2", { className: "section-title", textContent: "Ingredients" }),
-      el("ul", { className: "card ingredients" }, ...drink.ingredients.map(ingredientRow)),
+      el("div", { className: "section-row" }, el("h2", { className: "section-title", textContent: "Ingredients" }), hasParts && measureSwitch()),
+      el("ul", { className: "card ingredients" }, ...drink.ingredients.map((item) => ingredientRow(item, size))),
       el("h2", { className: "section-title", textContent: "How to Make It" }),
       drink.steps.length > 1
         ? el("ol", { className: "card steps" }, ...drink.steps.map((step) => el("li", { textContent: step })))
@@ -295,16 +401,51 @@ function renderDrink() {
   );
 }
 
-function showDrink(drink) {
-  openDrink = drink;
-  renderDrink();
-  if (!$("drinkDialog").open) $("drinkDialog").showModal();
-  $("drinkDialog").scrollTop = 0;
+const lessMotion = matchMedia("(prefers-reduced-motion: reduce)");
+let closing = null; // the card's way down, while it's going
+
+function placeDrink(y) {
+  const dialog = $("drinkDialog");
+  dialog.style.transform = y ? `translateY(${y}px)` : "";
+  // The page behind gets brighter the further down the card is
+  dialog.style.setProperty("--shade", String(Math.max(0, 1 - y / innerHeight)));
 }
 
+function showDrink(drink) {
+  const dialog = $("drinkDialog");
+  closing?.cancel();
+  closing = null;
+  openDrink = drink;
+  renderDrink();
+  placeDrink(0);
+  if (!dialog.open) dialog.showModal();
+  dialog.scrollTop = 0;
+}
+
+// Snaps down, from wherever the card is (your finger may have pulled it)
 function hideDrink() {
+  const dialog = $("drinkDialog");
   openDrink = null;
-  if ($("drinkDialog").open) $("drinkDialog").close();
+  if (!dialog.open || closing) return;
+  if (lessMotion.matches) {
+    dialog.close();
+    placeDrink(0);
+    return;
+  }
+  const from = getComputedStyle(dialog).transform;
+  dialog.style.setProperty("--shade", "0");
+  const animation = dialog.animate([{ transform: from }, { transform: `translateY(${innerHeight - dialog.offsetTop}px)` }], {
+    duration: 260,
+    easing: "cubic-bezier(0.4, 0, 0.9, 0.6)",
+    fill: "forwards",
+  });
+  closing = animation;
+  animation.onfinish = () => {
+    closing = null;
+    dialog.close();
+    animation.cancel();
+    placeDrink(0);
+  };
 }
 
 $("drinkClose").addEventListener("click", () => goBack());
@@ -313,3 +454,65 @@ $("drinkDialog").addEventListener("cancel", (event) => {
   event.preventDefault();
   goBack();
 });
+
+// Pull the card down to close it: at the top of the card it follows your finger.
+// Far enough or a quick flick closes it, otherwise it springs back.
+{
+  const dialog = $("drinkDialog");
+  const CLOSE_AT = 110; // px
+  const FLICK = 0.6; // px per ms
+  let start = null; // where the finger went down
+  let last = null; // the latest moves, for the speed
+  let pulled = 0;
+
+  dialog.addEventListener("touchstart", (event) => {
+    start = event.touches.length === 1 && !closing && dialog.scrollTop <= 0 ? event.touches[0] : null;
+    if (event.touches.length > 1 && pulled) springBack();
+    last = null;
+    pulled = 0;
+  }, { passive: true });
+
+  dialog.addEventListener("touchmove", (event) => {
+    if (!start) return;
+    const touch = event.touches[0];
+    const down = touch.clientY - start.clientY;
+    if (!pulled && (down <= 0 || Math.abs(touch.clientX - start.clientX) > down || !event.cancelable)) {
+      // Reading on or a sideways move: not a pull
+      if (Math.abs(down) > 6 || !event.cancelable) start = null;
+      return;
+    }
+    event.preventDefault(); // the card moves, not its contents
+    pulled = Math.max(down, 0.1);
+    last = [...(last || []).filter((move) => event.timeStamp - move.time < 100), { y: touch.clientY, time: event.timeStamp }];
+    dialog.classList.add("pulling");
+    placeDrink(pulled);
+  }, { passive: false });
+
+  function springBack() {
+    dialog.classList.remove("pulling");
+    if (!lessMotion.matches) {
+      dialog.animate([{ transform: `translateY(${pulled}px)` }, { transform: "none" }], { duration: 300, easing: "cubic-bezier(0.2, 0.9, 0.3, 1)" });
+    }
+    placeDrink(0);
+  }
+
+  dialog.addEventListener("touchend", (event) => {
+    if (start && pulled) {
+      const first = last[0];
+      const time = event.timeStamp - first.time;
+      const speed = time > 0 ? (event.changedTouches[0].clientY - first.y) / time : 0;
+      if (pulled > CLOSE_AT || (speed > FLICK && pulled > 20)) {
+        dialog.classList.remove("pulling");
+        goBack(); // → hideDrink
+      } else springBack();
+    }
+    start = null;
+    pulled = 0;
+  });
+
+  dialog.addEventListener("touchcancel", () => {
+    if (pulled) springBack();
+    start = null;
+    pulled = 0;
+  });
+}
