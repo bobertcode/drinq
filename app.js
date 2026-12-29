@@ -624,7 +624,8 @@ function renderSignups() {
 // data/changelog.json: [{ version, date, changes: [...] }], newest first.
 // Each release adds its version (scripts/release.ps1).
 
-let changelogRequest = null;
+const fetchChangelog = () =>
+  fetch("./data/changelog.json", { cache: "no-cache" }).then((response) => (response.ok ? response.json() : Promise.reject(new Error(`HTTP ${response.status}`))));
 
 function versionEntry(entry, latest) {
   const date = entry.date ? new Date(`${entry.date}T12:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "";
@@ -643,8 +644,7 @@ function versionEntry(entry, latest) {
 }
 
 function renderVersionHistory() {
-  changelogRequest ||= fetch("./data/changelog.json", { cache: "no-cache" })
-    .then((response) => (response.ok ? response.json() : Promise.reject(new Error(`HTTP ${response.status}`))))
+  fetchChangelog()
     .then((entries) => {
       const firstReleased = entries.findIndex((entry) => entry.version !== "unreleased");
       $("versionList").replaceChildren(...entries.map((entry, index) => versionEntry(entry, index === firstReleased)));
@@ -652,7 +652,6 @@ function renderVersionHistory() {
     .catch((error) => {
       console.error("Could not load the version history:", error);
       $("versionList").textContent = "Could not load the version history.";
-      changelogRequest = null; // try again next time
     });
 }
 
@@ -660,6 +659,50 @@ $("openVersions").addEventListener("click", () => {
   renderVersionHistory();
   openSheet($("versionDialog"));
   $("versionDialog").scrollTop = 0;
+});
+
+// ---------- New versions ----------
+// Phones keep the app in memory and its page in their cache, so a new version
+// could take long to show up. Opening drinq or coming back to it looks for one
+// and reloads by itself. The address stays, so you're back where you were.
+
+const isNewer = (a, b) => a.localeCompare(b, "en", { numeric: true }) > 0;
+
+// Not while you're typing or choosing a password: then the next time
+const isBusy = () => !user || authMode !== "login" || document.activeElement?.tagName === "INPUT" || Boolean(searchText());
+
+let checkingVersion = false;
+async function updateApp() {
+  if (checkingVersion || !RUNNING_VERSION || isBusy()) return;
+  checkingVersion = true;
+  try {
+    const latest = (await fetchChangelog()).find((entry) => entry.version !== "unreleased")?.version.replace("v", "");
+    if (!latest || !isNewer(latest, RUNNING_VERSION)) return;
+    // Straight from the server, which also replaces the page in the phone's
+    // cache. Only go on when it really is the new one
+    const response = await fetch(location.pathname, { cache: "reload" });
+    if (!response.ok || !(await response.text()).includes(`app.js?v=${latest}"`) || isBusy()) return;
+
+    // Never in circles: a reload, then a new address the cache can't know, then stop
+    const [version, times] = (sessionStorage.getItem("drinq.update") || "").split(" ");
+    const tries = version === latest ? Number(times) : 0;
+    if (tries >= 2) return;
+    sessionStorage.setItem("drinq.update", `${latest} ${tries + 1}`);
+    if (tries === 0) location.reload();
+    else location.replace(`${location.pathname}?update=${latest}${location.hash}`);
+  } catch (error) {
+    console.warn("Could not look for a new version:", error); // offline: the next time
+  } finally {
+    checkingVersion = false;
+  }
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") updateApp();
+});
+// Safari brings a page back from memory without starting it again
+addEventListener("pageshow", (event) => {
+  if (event.persisted) updateApp();
 });
 
 // ---------- Toast ----------
@@ -680,6 +723,13 @@ function showToast(text) {
 const RUNNING_VERSION = new URL(document.currentScript?.src || location.href).searchParams.get("v") || "";
 $("appVersion").textContent = /^\d+\.\d+\.\d+$/.test(RUNNING_VERSION) ? `v${RUNNING_VERSION}` : "";
 
+// Just updated? Say so, once
+if (RUNNING_VERSION) {
+  const before = store.get("version");
+  if (before && isNewer(RUNNING_VERSION, before)) showToast(`Updated to v${RUNNING_VERSION}`);
+  store.set("version", RUNNING_VERSION);
+}
+
 let sessionUserId = null; // the account the data below was loaded for
 
 async function onSession(session) {
@@ -697,6 +747,7 @@ async function onSession(session) {
   sessionUserId = user.id;
   checkOwner();
   route();
+  updateApp();
   const results = await Promise.allSettled([loadMemberStatus(), loadUsername(), loadSettings(), loadMembers()]);
   results.filter((result) => result.status === "rejected").forEach((result) => console.error(result.reason));
   if (currentPage === "profile") renderProfile();
