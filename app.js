@@ -2,7 +2,8 @@
 // logins (auth.users) are shared by all apps, each app keeps its own tables in
 // its own schema (drinq's: supabase/schema.sql).
 // This file: login, the pages and pill menu, Profile and settings.
-// The drinks themselves: drinks.js (loaded first; has $, el and icon).
+// The drinks themselves: drinks.js (loaded first; has $, el and icon). Your own
+// drinks: own-drinks.js.
 
 const CONFIG = {
   // Supabase project: Project Settings → API. The publishable key is meant to be
@@ -443,10 +444,11 @@ $("signOutButton").addEventListener("click", async () => {
 
 // ---------- Pages ----------
 // The address says what is open, so the phone's back gesture and reloading work:
-//   (nothing) = Drinks, #liquor/gin, #drink/negroni (a sheet over the page), #profile
+//   (nothing) = Drinks, #liquor/gin, #drink/negroni (a sheet over the page), #mine (your own
+//   drinks), #profile
 
-const PAGES = ["drinks", "liquor", "profile"];
-let currentPage = null; // "drinks", "liquor/gin" or "profile"
+const PAGES = ["drinks", "liquor", "mine", "profile"];
+let currentPage = null; // "drinks", "liquor/gin", "mine" or "profile"
 const scrollPositions = {};
 
 function go(hash) {
@@ -460,7 +462,7 @@ function goBack() {
   if (history.state?.inApp) {
     history.back();
   } else {
-    history.replaceState(null, "", openDrink && currentPage?.startsWith("liquor/") ? `#${currentPage}` : location.pathname);
+    history.replaceState(null, "", openDrink && /^(liquor\/|mine$)/.test(currentPage) ? `#${currentPage}` : location.pathname);
     route({ back: true });
   }
 }
@@ -480,10 +482,11 @@ function showPage(page, back) {
   const [name, id] = page.split("/");
   showView();
   if (name === "liquor") renderLiquor(id); // drinks.js
+  if (name === "mine") renderMine(); // own-drinks.js
   if (name === "profile") renderProfile();
 
   const tabs = [...document.querySelectorAll(".tab")];
-  const activeTab = tabs.findIndex((tab) => tab.dataset.view === (name === "profile" ? "profile" : "drinks"));
+  const activeTab = tabs.findIndex((tab) => tab.dataset.view === (name === "liquor" ? "drinks" : name));
   tabs.forEach((tab, index) => {
     tab.classList.toggle("active", index === activeTab);
     if (index === activeTab) tab.setAttribute("aria-current", "page");
@@ -501,9 +504,16 @@ async function route({ back = false } = {}) {
     showPage("profile", back);
     return;
   }
+  await loadOwnDrinks(); // own-drinks.js; from this device, so right away
+  if (!user) return;
+  if (location.hash === "#mine") {
+    hideDrink();
+    showPage("mine", back);
+    return;
+  }
   if (!currentPage) showPage("drinks", back); // something to see while the drinks load
   await loadDrinks();
-  if (!drinks || location.hash === "#profile") return;
+  if (!drinks || ["#profile", "#mine"].includes(location.hash)) return;
   // Read now: it may have changed while loading
   const [kind, id] = location.hash.slice(1).split("/");
   const drink = kind === "drink" ? drinkById(id) : null;
@@ -538,6 +548,7 @@ document.querySelectorAll("dialog").forEach((dialog) => {
     const outside = event.target === dialog && event.detail > 0 && (event.clientY < box.top || event.clientY > box.bottom || event.clientX < box.left || event.clientX > box.right);
     if (!outside && !event.target.closest("[data-close]")) return;
     if (dialog.id === "drinkDialog") closeDrink();
+    else if (dialog.id === "editDialog") closeEditor(); // own-drinks.js
     else dialog.close();
   });
 });
@@ -715,8 +726,8 @@ $("openVersions").addEventListener("click", () => {
 
 const isNewer = (a, b) => a.localeCompare(b, "en", { numeric: true }) > 0;
 
-// Not while you're typing or choosing a password: then the next time
-const isBusy = () => !user || authMode !== "login" || document.activeElement?.tagName === "INPUT" || Boolean(searchText());
+// Not while you're typing, making a drink or choosing a password: then the next time
+const isBusy = () => !user || authMode !== "login" || document.activeElement?.tagName === "INPUT" || $("editDialog").open || Boolean(searchText());
 
 let checkingVersion = false;
 async function updateApp() {
@@ -794,6 +805,7 @@ async function onSession(session) {
   sessionUserId = user.id;
   checkOwner();
   route();
+  syncOwnDrinks(); // own-drinks.js
   updateApp();
   const results = await Promise.allSettled([loadMemberStatus(), loadUsername(), loadSettings(), loadMembers()]);
   results.filter((result) => result.status === "rejected").forEach((result) => console.error(result.reason));

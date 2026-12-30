@@ -51,7 +51,7 @@ let drinks = null; // null = not loaded yet
 let imageBase = "";
 let openDrink = null; // the drink in the sheet
 
-const drinkById = (id) => drinks?.find((drink) => drink.id === id);
+const drinkById = (id) => drinks?.find((drink) => drink.id === id) || ownDrinks.find((drink) => drink.id === id); // own-drinks.js
 const liquorById = (id) => (id === FAVOURITES.id ? FAVOURITES : LIQUORS.find((liquor) => liquor.id === id));
 const isFavourite = (drink) => favourites.includes(drink.id);
 const drinksOf = (liquorId) =>
@@ -120,7 +120,7 @@ $("drinksRetry").addEventListener("click", async () => {
 
 // ---------- Pieces ----------
 
-const imageUrl = (drink) => (drink.image.startsWith("./") ? drink.image : imageBase + drink.image.split("/").map(encodeURIComponent).join("/"));
+const imageUrl = (drink) => (/^(\.\/|data:image\/)/.test(drink.image) ? drink.image : imageBase + drink.image.split("/").map(encodeURIComponent).join("/"));
 
 // The picture in its frame; a glass when it doesn't load
 function photo(drink, { alt = "", eager = false } = {}) {
@@ -398,7 +398,7 @@ function findDrinks(text) {
     if (words.every((word) => drink.searchName.includes(word) || drink.searchAll.includes(word))) return 2;
     return null;
   };
-  return drinks
+  return [...ownDrinks, ...drinks]
     .map((drink) => ({ drink, rank: rank(drink) }))
     .filter((item) => item.rank !== null)
     .sort((a, b) => a.rank - b.rank)
@@ -612,7 +612,8 @@ function renderDrink() {
       drink.garnish && el("p", { className: "card", textContent: drink.garnish }),
       drink.about && el("h2", { className: "section-title", textContent: "About" }),
       drink.about && el("p", { className: "about", textContent: drink.about }),
-      el(
+      drink.own && ownTools(drink), // own-drinks.js
+      !drink.own && el(
         "p",
         { className: "muted small credit" },
         drink.credit ? `Picture: ${drink.credit}` : "Picture: unknown source",
