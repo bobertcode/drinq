@@ -1,4 +1,5 @@
-// Makes data/drinks.json from the open Bar Assistant recipes (MIT licence).
+// Makes data/drinks.json from the open Bar Assistant recipes (MIT licence), and
+// data/ingredients.json: what you choose from for your own drinks.
 //
 //   git clone --depth 1 https://github.com/bar-assistant/data.git some-folder
 //   node scripts/build-drinks.mjs some-folder
@@ -199,6 +200,48 @@ const result = { images: `https://cdn.jsdelivr.net/gh/bar-assistant/data@${commi
 // One drink per line, so changes stay readable in git
 const text = `{"images":${JSON.stringify(result.images)},"drinks":[\n${all.map((drink) => JSON.stringify(drink)).join(",\n")}\n]}\n`;
 fs.writeFileSync(path.join(root, "data/drinks.json"), text);
+
+// ---------- The ingredients, for your own drinks (own-drinks.js) ----------
+
+// group: where it is in the list. The liquors' groups follow from the family
+const GROUPS = { juices: "juice", "beverages-sodas": "mixer", sweeteners: "syrup", "fruits-and-vegetables": "fresh", dairy: "fresh" };
+function group(id) {
+  const kind = family(id);
+  if (SPIRITS.includes(kind)) return "spirit";
+  if (kind) return kind;
+  for (let item = ingredients.get(id); item; item = ingredients.get(item._parent_id)) {
+    if (GROUPS[item.id]) return GROUPS[item.id];
+  }
+  return "more";
+}
+
+// Missing, or the colour of the bottle rather than the drink
+const COLOURS = { Prosecco: "#f3dfa2", "Sarti Rosa": "#f8707f", Bitters: "#a04a1c", Tea: "#a5622a", "Carrot juice": "#f28322", "White Peach Puree": "#f7cfa4" };
+
+const uses = {};
+for (const item of all) for (const { name } of item.ingredients) uses[name] = (uses[name] || 0) + 1;
+const parents = new Set([...ingredients.values()].map((item) => item._parent_id));
+
+const list = [...ingredients.values()]
+  // Not the names of groups, like "Spirits" or "Juices"
+  .filter((item) => uses[item.name] || !parents.has(item.id))
+  .map((item) => ({
+    name: item.name,
+    group: group(item.id),
+    family: family(item.id) || undefined,
+    abv: strengthOf(item.id) || undefined,
+    color: COLOURS[item.name] ?? (/^#[0-9a-f]{6}$/i.test(item.color || "") ? item.color.toLowerCase() : undefined),
+    uses: uses[item.name] || 0, // the most used ones come first
+  }));
+// Only in the extra drinks
+for (const item of extra.flatMap((drink) => drink.ingredients.map((part) => ({ ...part, liquor: drink.liquor })))) {
+  if (list.some((other) => other.name === item.name)) continue;
+  list.push({ name: item.name, group: item.abv ? item.liquor : "more", family: item.abv ? item.liquor : undefined, abv: item.abv, color: COLOURS[item.name], uses: uses[item.name] });
+}
+const names = new Set();
+const unique = list.sort((a, b) => b.uses - a.uses || a.name.localeCompare(b.name, "en")).filter((item) => !names.has(item.name) && names.add(item.name));
+fs.writeFileSync(path.join(root, "data/ingredients.json"), `[\n${unique.map((item) => JSON.stringify(item)).join(",\n")}\n]\n`);
+console.log(`${unique.length} ingredients`);
 
 const counts = Object.groupBy(all, (drink) => drink.liquor);
 console.log(`${all.length} drinks:`, Object.fromEntries(Object.entries(counts).map(([name, list]) => [name, list.length])));

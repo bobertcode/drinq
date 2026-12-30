@@ -1,6 +1,6 @@
 # Recipes
 
-The recipes in `data/drinks.json` come from
+The recipes in `data/drinks.json` and the list in `data/ingredients.json` come from
 [bar-assistant/data](https://github.com/bar-assistant/data), used under the MIT License:
 
 > MIT License

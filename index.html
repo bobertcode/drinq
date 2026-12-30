@@ -18,7 +18,7 @@
     <link rel="preconnect" href="https://cdn.jsdelivr.net" />
 
     <!-- ?v= makes phones fetch new versions. release.cmd updates it automatically -->
-    <link rel="stylesheet" type="text/css" href="style.css?v=0.00.007" />
+    <link rel="stylesheet" type="text/css" href="style.css?v=0.00.008" />
   </head>
 
   <body class="locked">
@@ -109,6 +109,19 @@
         </div>
         <div id="liquorGrid" class="grid"></div>
         <p id="noFavourites" class="muted" hidden>Open a drink and tap the heart to keep it here.</p>
+      </section>
+
+      <!-- ---------- Your own drinks (own-drinks.js) ---------- -->
+      <section id="mineView" class="view" hidden>
+        <h1 class="view-title">My Drinks</h1>
+        <p class="muted view-subtitle" id="mineCount" hidden></p>
+        <p id="mineNote" class="note" role="status" hidden></p>
+        <p id="mineEmpty" class="muted">Drinks you create are kept here. Tap the heart on one to see it in Drinks too.</p>
+        <button id="createDrink" class="primary-button wide create-button" type="button" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+          Create a Drink
+        </button>
+        <div id="mineGrid" class="grid"></div>
       </section>
 
       <!-- ---------- Profile & settings ---------- -->
@@ -229,6 +242,10 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-8 8.5zM12 13.5V20M8 20h8M7 8h10" /></svg>
         <span>Drinks</span>
       </button>
+      <button class="tab" type="button" data-view="mine">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8h12l-1.5 12h-9zM7 13h10M12 8l2-5h3" /></svg>
+        <span>My Drinks</span>
+      </button>
       <button class="tab" type="button" data-view="profile">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>
         <span>Profile</span>
@@ -248,6 +265,107 @@
       <button id="drinkFavourite" class="glass-button heart-button" type="button" aria-label="Favourite" aria-pressed="false">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5C6.5 16.4 3 13.1 3 9a4.8 4.8 0 0 1 9-2.3A4.8 4.8 0 0 1 21 9c0 4.1-3.5 7.4-9 11.5z" /></svg>
       </button>
+    </dialog>
+
+    <!-- Creating or changing your own drink, step by step (own-drinks.js) -->
+    <dialog id="editDialog" class="sheet tall-sheet" aria-labelledby="editTitle">
+      <form id="editForm" class="edit-form" novalidate>
+        <div class="sheet-head edit-head">
+          <button id="editBack" class="icon-button" type="button" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button>
+          <div class="edit-heading">
+            <span class="muted small" id="editCount"></span>
+            <h2 id="editTitle"></h2>
+          </div>
+          <button type="button" class="icon-button" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
+        </div>
+        <div id="editProgress" class="edit-progress" aria-hidden="true"></div>
+
+        <div id="nameStep" class="edit-step">
+          <label class="field">
+            <span>Name</span>
+            <input id="editName" type="text" maxlength="60" autocomplete="off" enterkeyhint="next" placeholder="Like Friday Fizz" />
+          </label>
+          <label class="field">
+            <span>Description (optional)</span>
+            <textarea id="editAbout" rows="5" maxlength="1000" placeholder="What does it taste like? When do you drink it?"></textarea>
+          </label>
+        </div>
+
+        <div id="ingredientsStep" class="edit-step" hidden>
+          <ul id="draftIngredients" class="card ingredients"></ul>
+          <button id="addIngredient" class="secondary-button wide create-button" type="button" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+            <span></span>
+          </button>
+        </div>
+
+        <div id="methodStep" class="edit-step" hidden>
+          <div class="edit-pair">
+            <label class="field"><span>Made by</span><select id="editMethod" class="setting-select"></select></label>
+            <label class="field"><span>Glass</span><select id="editGlass" class="setting-select"></select></label>
+          </div>
+          <label class="field">
+            <span>Garnish (optional)</span>
+            <input id="editGarnish" type="text" maxlength="100" autocomplete="off" enterkeyhint="done" placeholder="Like a slice of lime" />
+          </label>
+          <label class="field">
+            <span>Steps, each on its own line. Leave it empty to use the ones you see</span>
+            <textarea id="editSteps" rows="7" maxlength="3000"></textarea>
+          </label>
+        </div>
+
+        <div id="pictureStep" class="edit-step" hidden>
+          <div id="pictureFrame" class="picture-frame"></div>
+          <div id="drawTools">
+            <p class="muted small sheet-hint">Drawn from your glass, ingredients and garnish. Pick another colour if you like.</p>
+            <div id="drawColours" class="chips" role="group" aria-label="Colour of the drink"></div>
+          </div>
+          <div class="edit-pair">
+            <button id="takePhoto" class="secondary-button" type="button">Take Photo</button>
+            <button id="choosePhoto" class="secondary-button" type="button">Choose Photo</button>
+          </div>
+          <button id="drawIt" class="secondary-button wide" type="button">Draw It for Me</button>
+          <input id="takePhotoInput" type="file" accept="image/*" capture="environment" hidden />
+          <input id="choosePhotoInput" type="file" accept="image/*" hidden />
+        </div>
+
+        <div class="edit-foot">
+          <p id="editError" class="field-error small" role="alert"></p>
+          <button id="editNext" class="primary-button wide" type="submit"></button>
+          <button id="editSave" class="link-button wide" type="button">Save Now</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- Step 2: choose an ingredient, then how much -->
+    <dialog id="pickDialog" class="sheet tall-sheet" aria-labelledby="pickTitle">
+      <div class="sheet-head edit-head">
+        <button id="pickBack" class="icon-button" type="button" aria-label="Back to the ingredients"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button>
+        <h2 id="pickTitle"></h2>
+        <button type="button" class="icon-button" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
+      </div>
+      <div id="pickList">
+        <div class="pick-tools">
+          <input id="pickSearch" type="search" placeholder="Search, or type your own" aria-label="Search ingredients" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search" />
+          <div id="pickGroups" class="chips" role="group" aria-label="Kinds of ingredients"></div>
+        </div>
+        <ul id="pickRows" class="card ingredients"></ul>
+      </div>
+      <form id="amountForm" novalidate hidden>
+        <div id="amountStepper" class="stepper">
+          <button id="amountLess" class="icon-button" type="button" aria-label="Less"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg></button>
+          <input id="amountInput" type="text" inputmode="decimal" maxlength="7" aria-label="Amount" autocomplete="off" enterkeyhint="done" />
+          <button id="amountMore" class="icon-button" type="button" aria-label="More"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></button>
+        </div>
+        <label class="field"><span>Measure</span><select id="amountUnit" class="setting-select"></select></label>
+        <label class="field" id="typedAbv">
+          <span>Alcohol in % (optional)</span>
+          <input id="typedAbvInput" type="text" inputmode="decimal" maxlength="5" autocomplete="off" placeholder="0" />
+        </label>
+        <p id="amountError" class="field-error small" role="alert"></p>
+        <button id="amountDone" class="primary-button wide" type="submit"></button>
+        <button id="amountRemove" class="link-button danger wide" type="button">Remove Ingredient</button>
+      </form>
     </dialog>
 
     <!-- Favourites → My order: drag them where you want -->
@@ -318,7 +436,9 @@
     <div id="toast" class="toast" role="status" popover="manual"></div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
-    <script src="drinks.js?v=0.00.007" defer></script>
-    <script src="app.js?v=0.00.007" defer></script>
+    <script src="drinks.js?v=0.00.008" defer></script>
+    <script src="draw-drink.js?v=0.00.008" defer></script>
+    <script src="own-drinks.js?v=0.00.008" defer></script>
+    <script src="app.js?v=0.00.008" defer></script>
   </body>
 </html>

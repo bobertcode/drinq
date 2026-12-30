@@ -50,7 +50,8 @@ body {
 }
 
 button,
-input {
+input,
+textarea {
   font: inherit;
 }
 
@@ -67,7 +68,8 @@ a {
   color: var(--accent-text);
 }
 
-input {
+input,
+textarea {
   width: 100%;
   min-height: 48px;
   padding: 0 14px;
@@ -79,11 +81,11 @@ input {
   outline: none;
 }
 
-input:focus {
+:is(input, textarea):focus {
   border-color: var(--accent);
 }
 
-input::placeholder {
+:is(input, textarea)::placeholder {
   color: var(--muted);
   opacity: 1;
 }
@@ -827,6 +829,185 @@ li + li > .ingredient::before {
   padding: 13px 0;
 }
 
+/* ---------- Your own drinks ---------- */
+
+.create-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+#createDrink {
+  margin: 4px 0 24px;
+}
+
+.own-tools,
+.edit-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.own-tools {
+  margin-top: 28px;
+}
+
+.own-tools .secondary-button {
+  background: var(--raised);
+}
+
+.tall-sheet .card {
+  background: var(--raised);
+}
+
+/* The buttons stay at the bottom, also of a short step */
+.edit-form {
+  display: flex;
+  min-height: 100%;
+  flex-direction: column;
+}
+
+.edit-step {
+  flex: 1;
+}
+
+.edit-head {
+  justify-content: flex-start;
+}
+
+.edit-head h2 {
+  overflow-wrap: anywhere;
+}
+
+.edit-head > [data-close] {
+  margin-left: auto;
+}
+
+.edit-heading {
+  min-width: 0;
+}
+
+.edit-progress {
+  flex: none;
+  height: 4px;
+  margin-bottom: 20px;
+  border-radius: 2px;
+  background: linear-gradient(var(--accent), var(--accent)) 0 / calc(var(--done, 0) * 100%) no-repeat var(--raised);
+}
+
+.tall-sheet .field {
+  margin-bottom: 16px;
+}
+
+.tall-sheet .setting-select {
+  width: 100%;
+  min-height: 48px;
+  border-radius: 12px;
+  text-overflow: ellipsis;
+}
+
+textarea {
+  display: block;
+  padding: 12px 14px;
+  line-height: 1.4;
+  resize: vertical;
+}
+
+.edit-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding-top: 8px;
+  background: var(--surface);
+}
+
+.edit-foot .field-error {
+  margin: 0 0 6px;
+}
+
+.tall-sheet button.ingredient {
+  width: calc(100% + 32px);
+  text-align: left;
+}
+
+.picture-frame .photo {
+  height: min(42dvh, 380px);
+  margin-bottom: 12px;
+  border-radius: 20px;
+}
+
+#drawTools {
+  margin-bottom: 16px;
+}
+
+#drawIt {
+  margin-top: 12px;
+}
+
+.draw-colour {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border: 3px solid var(--surface);
+  border-radius: 50%;
+  background: var(--swatch);
+  color: #000;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.draw-colour[aria-pressed="true"] {
+  box-shadow: 0 0 0 3px var(--text);
+}
+
+/* The search and kinds stay while the list scrolls */
+.pick-tools {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  gap: 8px;
+  margin: 0 -18px;
+  padding: 0 18px 10px;
+  background: var(--surface);
+}
+
+.pick-tools .chips {
+  min-width: 0;
+}
+
+.pick-tools .chip {
+  background: var(--raised);
+}
+
+.pick-tools .chip[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin: 20px 0;
+}
+
+.stepper input {
+  width: 130px;
+  height: 64px;
+  font-size: 32px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.stepper .icon-button {
+  width: 56px;
+  height: 56px;
+  color: var(--text);
+}
+
 /* ---------- Pill menu: floating liquid glass (like traq's and jim's) ---------- */
 
 .tab-bar {
@@ -836,7 +1017,7 @@ li + li > .ingredient::before {
   bottom: calc(var(--screen-end) + var(--tab-bottom));
   z-index: 10;
   display: flex;
-  width: min(240px, calc(100% - 24px));
+  width: min(340px, calc(100% - 24px));
   margin: 0 auto;
   padding: 5px;
   border-radius: 999px;
@@ -849,7 +1030,7 @@ li + li > .ingredient::before {
   top: 5px;
   bottom: 5px;
   left: 5px;
-  width: calc((100% - 10px) / 2);
+  width: calc((100% - 10px) / 3);
   border-radius: 999px;
   background: rgb(255 255 255 / 14%);
   transform: translateX(calc(var(--tab-index, 0) * 100%));
@@ -1035,7 +1216,7 @@ dialog::backdrop {
     border-radius: 26px 26px 0 0;
   }
 
-  dialog.drink-sheet {
+  dialog:is(.drink-sheet, .tall-sheet) {
     height: calc(var(--app-height) - env(safe-area-inset-top) - 12px);
     max-height: none;
   }
